@@ -1,0 +1,158 @@
+const express = require("express");
+const router = express.Router();
+const { all, get, run } = require("../db/database");
+
+router.get("/", async (req, res) => {
+  try {
+    const { id_cliente } = req.query;
+    if (id_cliente) {
+      const prendas = await all(
+        `SELECT p.*, c.nombre_cliente 
+         FROM prendas p
+         INNER JOIN clientes c ON p.id_cliente = c.id_cliente
+         WHERE p.id_cliente = ?
+         ORDER BY p.creado_en DESC`,
+        [id_cliente],
+      );
+      return res.json(prendas);
+    }
+
+    const prendas = await all(
+      `SELECT p.*, c.nombre_cliente 
+       FROM prendas p
+       INNER JOIN clientes c ON p.id_cliente = c.id_cliente
+       ORDER BY p.creado_en DESC`,
+    );
+    res.json(prendas);
+  } catch (error) {
+    res
+      .status(500)
+      .json({ error: "Error al listar prendas.", detalle: error.message });
+  }
+});
+
+router.post("/", async (req, res) => {
+  try {
+    const { codigo_rfid, tipo_prenda, descripcion, id_cliente } = req.body;
+
+    if (!codigo_rfid || !codigo_rfid.trim()) {
+      return res.status(400).json({ error: "El código RFID es obligatorio." });
+    }
+    if (!tipo_prenda || !tipo_prenda.trim()) {
+      return res
+        .status(400)
+        .json({ error: "El tipo de prenda es obligatorio." });
+    }
+    if (!id_cliente) {
+      return res
+        .status(400)
+        .json({ error: "Debe asociar la prenda a un cliente." });
+    }
+
+    const cliente = await get(
+      "SELECT id_cliente FROM clientes WHERE id_cliente = ?",
+      [id_cliente],
+    );
+    if (!cliente) {
+      return res
+        .status(404)
+        .json({ error: "El cliente seleccionado no existe." });
+    }
+
+    const codigoNormalizado = codigo_rfid.trim().toUpperCase();
+
+    const duplicada = await get(
+      `SELECT p.codigo_rfid, c.nombre_cliente 
+       FROM prendas p 
+       INNER JOIN clientes c ON p.id_cliente = c.id_cliente 
+       WHERE p.codigo_rfid = ?`,
+      [codigoNormalizado],
+    );
+
+    if (duplicada) {
+      return res.status(409).json({
+        error: `El código RFID "${codigoNormalizado}" ya está registrado a nombre de ${duplicada.nombre_cliente}.`,
+      });
+    }
+
+    const resultado = await run(
+      `INSERT INTO prendas (codigo_rfid, tipo_prenda, descripcion, id_cliente) VALUES (?, ?, ?, ?)`,
+      [
+        codigoNormalizado,
+        tipo_prenda.trim(),
+        descripcion ? descripcion.trim() : null,
+        id_cliente,
+      ],
+    );
+
+    const nuevaPrenda = await get(
+      `SELECT p.*, c.nombre_cliente 
+       FROM prendas p 
+       INNER JOIN clientes c ON p.id_cliente = c.id_cliente 
+       WHERE p.id_prenda = ?`,
+      [resultado.lastID],
+    );
+
+    res.status(201).json(nuevaPrenda);
+  } catch (error) {
+    if (error.message && error.message.includes("UNIQUE constraint failed")) {
+      return res
+        .status(409)
+        .json({ error: "El código RFID ya existe en el sistema." });
+    }
+    res
+      .status(500)
+      .json({ error: "Error al registrar la prenda.", detalle: error.message });
+  }
+});
+
+router.get("/:codigo_rfid/historial", async (req, res) => {
+  try {
+    const codigo = req.params.codigo_rfid.trim().toUpperCase();
+
+    const prenda = await get(
+      `SELECT p.*, c.nombre_cliente, c.telefono AS telefono_cliente 
+       FROM prendas p
+       INNER JOIN clientes c ON p.id_cliente = c.id_cliente
+       WHERE p.codigo_rfid = ?`,
+      [codigo],
+    );
+
+    if (!prenda) {
+      return res
+        .status(404)
+        .json({
+          error: `No se encontró ninguna prenda con el código RFID "${codigo}".`,
+        });
+    }
+
+    const movimientos = await all(
+      `SELECT 
+         m.id_movimiento,
+         m.fecha_hora_lectura,
+         o.id_operacion,
+         o.etapa,
+         o.fecha_hora AS fecha_operacion,
+         o.observaciones
+       FROM movimientos m
+       INNER JOIN operaciones o ON m.id_operacion = o.id_operacion
+       WHERE m.id_prenda = ?
+       ORDER BY m.fecha_hora_lectura ASC, m.id_movimiento ASC`,
+      [prenda.id_prenda],
+    );
+
+    res.json({
+      prenda,
+      movimientos,
+    });
+  } catch (error) {
+    res
+      .status(500)
+      .json({
+        error: "Error al consultar el historial de la prenda.",
+        detalle: error.message,
+      });
+  }
+});
+
+module.exports = router;
