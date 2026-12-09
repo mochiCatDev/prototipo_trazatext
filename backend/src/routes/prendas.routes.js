@@ -119,11 +119,9 @@ router.get("/:codigo_rfid/historial", async (req, res) => {
     );
 
     if (!prenda) {
-      return res
-        .status(404)
-        .json({
-          error: `No se encontró ninguna prenda con el código RFID "${codigo}".`,
-        });
+      return res.status(404).json({
+        error: `No se encontró ninguna prenda con el código RFID "${codigo}".`,
+      });
     }
 
     const movimientos = await all(
@@ -146,12 +144,76 @@ router.get("/:codigo_rfid/historial", async (req, res) => {
       movimientos,
     });
   } catch (error) {
+    res.status(500).json({
+      error: "Error al consultar el historial de la prenda.",
+      detalle: error.message,
+    });
+  }
+});
+
+router.patch("/:id/estado", async (req, res) => {
+  try {
+    const { id } = req.params;
+    const { activa } = req.body;
+
+    const prenda = await get("SELECT * FROM prendas WHERE id_prenda = ?", [id]);
+    if (!prenda) {
+      return res.status(404).json({ error: "Prenda no encontrada." });
+    }
+
+    const nuevoEstado =
+      activa !== undefined ? (activa ? 1 : 0) : prenda.activa === 1 ? 0 : 1;
+
+    await run("UPDATE prendas SET activa = ? WHERE id_prenda = ?", [
+      nuevoEstado,
+      id,
+    ]);
+    const actualizada = await get(
+      `SELECT p.*, c.nombre_cliente
+       FROM prendas p
+       INNER JOIN clientes c ON p.id_cliente = c.id_cliente
+       WHERE p.id_prenda = ?`,
+      [id],
+    );
+
+    res.json(actualizada);
+  } catch (error) {
     res
       .status(500)
       .json({
-        error: "Error al consultar el historial de la prenda.",
+        error: "Error al actualizar el estado de la prenda.",
         detalle: error.message,
       });
+  }
+});
+
+router.delete("/:id", async (req, res) => {
+  try {
+    const { id } = req.params;
+
+    const prenda = await get("SELECT * FROM prendas WHERE id_prenda = ?", [id]);
+    if (!prenda) {
+      return res.status(404).json({ error: "Prenda no encontrada." });
+    }
+
+    const tieneMovimientos = await get(
+      "SELECT COUNT(*) AS total FROM movimientos WHERE id_prenda = ?",
+      [id],
+    );
+
+    if (tieneMovimientos && tieneMovimientos.total > 0) {
+      return res.status(409).json({
+        error:
+          "La prenda ya tiene movimientos en el historial. Desactívala en lugar de eliminarla.",
+      });
+    }
+
+    await run("DELETE FROM prendas WHERE id_prenda = ?", [id]);
+    res.json({ mensaje: "Prenda eliminada correctamente." });
+  } catch (error) {
+    res
+      .status(500)
+      .json({ error: "Error al eliminar la prenda.", detalle: error.message });
   }
 });
 

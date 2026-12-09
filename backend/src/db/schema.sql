@@ -68,4 +68,17 @@ NOT EXISTS idx_operaciones_cliente_fecha ON operaciones
     (
         id_cliente,
         fecha_hora
-    );
+    )
+;
+CREATE TABLE IF NOT EXISTS prendas
+    (
+        id_prenda   INTEGER PRIMARY KEY AUTOINCREMENT                       ,
+        codigo_rfid TEXT NOT NULL UNIQUE                                    ,
+        tipo_prenda TEXT NOT NULL                                           ,
+        descripcion TEXT                                                    ,
+        id_cliente  INTEGER NOT NULL                                        ,
+        activa      INTEGER NOT NULL DEFAULT 1                              ,
+        creado_en   DATETIME NOT NULL DEFAULT (datetime('now', 'localtime')),
+        FOREIGN KEY (id_cliente) REFERENCES clientes (id_cliente) ON
+        DELETE
+            RESTRICT );

@@ -145,3 +145,20 @@ export function getReporteMensual(params: {
   });
   return request<ReporteMensualRespuesta>(`/reportes/mensual?${sp.toString()}`);
 }
+
+export function cambiarEstadoPrenda(
+  id: number,
+  activa: boolean,
+): Promise<Prenda> {
+  return request<Prenda>(`/prendas/${id}/estado`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ activa }),
+  });
+}
+
+export function eliminarPrenda(id: number): Promise<{ mensaje: string }> {
+  return request<{ mensaje: string }>(`/prendas/${id}`, {
+    method: "DELETE",
+  });
+}

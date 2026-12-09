@@ -16,6 +16,7 @@ export interface Prenda {
   descripcion: string | null;
   id_cliente: number;
   nombre_cliente?: string;
+  activa: number;
   creado_en: string;
 }
 

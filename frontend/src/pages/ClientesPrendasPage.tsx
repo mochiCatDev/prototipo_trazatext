@@ -1,7 +1,9 @@
 import { useEffect, useState } from "react";
 import {
+  cambiarEstadoPrenda,
   crearCliente,
   crearPrenda,
+  eliminarPrenda,
   getClientes,
   getPrendas,
 } from "../api/client";
@@ -106,6 +108,36 @@ export function ClientesPrendasPage() {
     } catch (err) {
       setError(
         err instanceof Error ? err.message : "Error al registrar prenda.",
+      );
+    }
+  }
+
+  async function handleToggleEstado(prenda: Prenda) {
+    if (!clienteSeleccionado) return;
+    setError(null);
+    setExito(null);
+    try {
+      await cambiarEstadoPrenda(prenda.id_prenda, prenda.activa !== 1);
+      setExito(`Estado de ${prenda.codigo_rfid} actualizado.`);
+      await cargarPrendasCliente(clienteSeleccionado.id_cliente);
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : "No se pudo cambiar el estado.",
+      );
+    }
+  }
+
+  async function handleEliminarPrenda(idPrenda: number) {
+    if (!clienteSeleccionado) return;
+    setError(null);
+    setExito(null);
+    try {
+      await eliminarPrenda(idPrenda);
+      setExito("Prenda eliminada.");
+      await cargarPrendasCliente(clienteSeleccionado.id_cliente);
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : "No se pudo eliminar la prenda.",
       );
     }
   }
@@ -285,12 +317,14 @@ export function ClientesPrendasPage() {
                   <th>Código RFID</th>
                   <th>Tipo</th>
                   <th>Descripción</th>
+                  <th>Estado</th>
+                  <th>Acciones</th>
                 </tr>
               </thead>
               <tbody>
                 {prendas.length === 0 ? (
                   <tr>
-                    <td colSpan={3}>
+                    <td colSpan={5}>
                       Este cliente aún no tiene prendas registradas.
                     </td>
                   </tr>
@@ -302,6 +336,31 @@ export function ClientesPrendasPage() {
                       </td>
                       <td>{p.tipo_prenda}</td>
                       <td>{p.descripcion || "—"}</td>
+                      <td>
+                        <span
+                          className={`badge ${
+                            p.activa === 1 ? "badge-entrega" : "badge-despacho"
+                          }`}
+                        >
+                          {p.activa === 1 ? "Activa" : "Inactiva"}
+                        </span>
+                      </td>
+                      <td style={{ display: "flex", gap: "8px" }}>
+                        <button
+                          type="button"
+                          className="btn btn-secondary"
+                          onClick={() => handleToggleEstado(p)}
+                        >
+                          {p.activa === 1 ? "Desactivar" : "Activar"}
+                        </button>
+                        <button
+                          type="button"
+                          className="btn btn-secondary"
+                          onClick={() => handleEliminarPrenda(p.id_prenda)}
+                        >
+                          Eliminar
+                        </button>
+                      </td>
                     </tr>
                   ))
                 )}
