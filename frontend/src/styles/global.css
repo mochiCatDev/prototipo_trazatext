@@ -427,7 +427,7 @@ table {
 
 th {
   text-align: left;
-  padding: 12px 16px;
+  padding: 12px 0;
   color: var(--text-muted);
   font-weight: 600;
   font-size: 0.82rem;
@@ -436,9 +436,19 @@ th {
 }
 
 td {
-  padding: 13px 16px;
+  padding: 13px 0;
   border-bottom: 1px solid var(--border-color);
   vertical-align: middle;
+}
+
+th:not(:last-child),
+td:not(:last-child) {
+  padding-right: 28px;
+}
+
+th:first-child,
+td:first-child {
+  padding-left: 8px;
 }
 
 tr:last-child td {
