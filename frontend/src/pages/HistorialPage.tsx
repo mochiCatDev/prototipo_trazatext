@@ -35,7 +35,6 @@ export function HistorialPage() {
   const [inputError, setInputError] = useState(false);
   const [toast, setToast] = useState<ToastState>(null);
 
-  // Historial general (paginado)
   const [historial, setHistorial] = useState<HistorialGeneralRespuesta | null>(
     null,
   );
@@ -43,7 +42,6 @@ export function HistorialPage() {
   const [cargandoHistorial, setCargandoHistorial] = useState(false);
   const [errorHistorial, setErrorHistorial] = useState<string | null>(null);
 
-  // Modal confirmación
   const [confirmAction, setConfirmAction] = useState<
     | { type: "delete-one"; id: number; label: string }
     | { type: "clear-all" }
@@ -85,7 +83,6 @@ export function HistorialPage() {
     try {
       if (confirmAction.type === "delete-one") {
         await eliminarMovimientoHistorial(confirmAction.id);
-        // Si borramos el último de la página, retroceder una página si aplica.
         const nextPage = movimientos.length === 1 && page > 1 ? page - 1 : page;
         await cargarHistorial(nextPage);
         showToast("Movimiento eliminado.");

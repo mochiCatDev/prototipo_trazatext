@@ -16,7 +16,6 @@ router.delete("/historial/:id_movimiento", async (req, res) => {
     await run("BEGIN TRANSACTION");
     try {
       await run("DELETE FROM movimientos WHERE id_movimiento = ?", [id_movimiento]);
-      // Limpia operación vacía para no dejar registros huérfanos.
       await run(
         `DELETE FROM operaciones
          WHERE id_operacion = ?
@@ -70,7 +69,7 @@ router.get("/historial", async (req, res) => {
     const totalPages = Math.max(1, Math.ceil(total / limit));
 
     const movimientos = await all(
-      `SELECT 
+      `SELECT
          m.id_movimiento,
          m.fecha_hora_lectura,
          o.id_operacion,
@@ -115,7 +114,7 @@ router.get("/", async (req, res) => {
     const { id_cliente } = req.query;
     if (id_cliente) {
       const prendas = await all(
-        `SELECT p.*, c.nombre_cliente 
+        `SELECT p.*, c.nombre_cliente
          FROM prendas p
          INNER JOIN clientes c ON p.id_cliente = c.id_cliente
          WHERE p.id_cliente = ?
@@ -126,7 +125,7 @@ router.get("/", async (req, res) => {
     }
 
     const prendas = await all(
-      `SELECT p.*, c.nombre_cliente 
+      `SELECT p.*, c.nombre_cliente
        FROM prendas p
        INNER JOIN clientes c ON p.id_cliente = c.id_cliente
        ORDER BY p.creado_en DESC`,
@@ -170,9 +169,9 @@ router.post("/", async (req, res) => {
     const codigoNormalizado = codigo_rfid.trim().toUpperCase();
 
     const duplicada = await get(
-      `SELECT p.codigo_rfid, c.nombre_cliente 
-       FROM prendas p 
-       INNER JOIN clientes c ON p.id_cliente = c.id_cliente 
+      `SELECT p.codigo_rfid, c.nombre_cliente
+       FROM prendas p
+       INNER JOIN clientes c ON p.id_cliente = c.id_cliente
        WHERE p.codigo_rfid = ?`,
       [codigoNormalizado],
     );
@@ -194,9 +193,9 @@ router.post("/", async (req, res) => {
     );
 
     const nuevaPrenda = await get(
-      `SELECT p.*, c.nombre_cliente 
-       FROM prendas p 
-       INNER JOIN clientes c ON p.id_cliente = c.id_cliente 
+      `SELECT p.*, c.nombre_cliente
+       FROM prendas p
+       INNER JOIN clientes c ON p.id_cliente = c.id_cliente
        WHERE p.id_prenda = ?`,
       [resultado.lastID],
     );
@@ -222,18 +221,17 @@ router.get("/:codigo_rfid/historial", async (req, res) => {
     const esNumerico = /^\d+$/.test(entrada);
 
     let prenda = await get(
-      `SELECT p.*, c.nombre_cliente, c.telefono AS telefono_cliente 
+      `SELECT p.*, c.nombre_cliente, c.telefono AS telefono_cliente
        FROM prendas p
        INNER JOIN clientes c ON p.id_cliente = c.id_cliente
        WHERE UPPER(p.codigo_rfid) = ?`,
       [codigo],
     );
 
-    // Permitir búsqueda solo por número (ej: "00102" o "102") sin prefijo RFID.
     if (!prenda && soloDigitos) {
       const numero = parseInt(soloDigitos, 10);
       const candidatos = await all(
-        `SELECT p.*, c.nombre_cliente, c.telefono AS telefono_cliente 
+        `SELECT p.*, c.nombre_cliente, c.telefono AS telefono_cliente
          FROM prendas p
          INNER JOIN clientes c ON p.id_cliente = c.id_cliente
          WHERE CAST(REPLACE(REPLACE(UPPER(p.codigo_rfid), 'RFID-', ''), 'RFID', '') AS INTEGER) = ?
@@ -244,15 +242,13 @@ router.get("/:codigo_rfid/historial", async (req, res) => {
       if (candidatos.length === 1) {
         prenda = candidatos[0];
       } else if (candidatos.length > 1) {
-        // Si hay más de una coincidencia numérica, preferir coincidencia exacta de sufijo.
         prenda =
           candidatos.find((p) => String(p.codigo_rfid).toUpperCase().endsWith(soloDigitos)) ||
           candidatos.find((p) => String(p.codigo_rfid).toUpperCase().endsWith(String(numero))) ||
           candidatos[0];
       } else if (candidatos.length === 0 && !esNumerico) {
-        // Fallback para entradas mixtas: buscar por coincidencia parcial del texto ingresado.
         prenda = await get(
-          `SELECT p.*, c.nombre_cliente, c.telefono AS telefono_cliente 
+          `SELECT p.*, c.nombre_cliente, c.telefono AS telefono_cliente
            FROM prendas p
            INNER JOIN clientes c ON p.id_cliente = c.id_cliente
            WHERE UPPER(p.codigo_rfid) LIKE ?
@@ -262,9 +258,8 @@ router.get("/:codigo_rfid/historial", async (req, res) => {
         );
       }
     } else if (!prenda) {
-      // Sin dígitos: intentar coincidencia parcial por texto.
       prenda = await get(
-        `SELECT p.*, c.nombre_cliente, c.telefono AS telefono_cliente 
+        `SELECT p.*, c.nombre_cliente, c.telefono AS telefono_cliente
          FROM prendas p
          INNER JOIN clientes c ON p.id_cliente = c.id_cliente
          WHERE UPPER(p.codigo_rfid) LIKE ?
@@ -281,7 +276,7 @@ router.get("/:codigo_rfid/historial", async (req, res) => {
     }
 
     const movimientos = await all(
-      `SELECT 
+      `SELECT
          m.id_movimiento,
          m.fecha_hora_lectura,
          o.id_operacion,
@@ -357,7 +352,6 @@ router.delete("/cliente/:id_cliente", async (req, res) => {
       return res.json({ mensaje: "El cliente no tiene prendas para eliminar.", eliminadas: 0 });
     }
 
-    // Solo elimina prendas sin movimientos (las que tienen historial se conservan).
     const conMovs = await get(
       `SELECT COUNT(*) AS total
        FROM prendas p

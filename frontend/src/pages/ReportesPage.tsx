@@ -37,7 +37,6 @@ export function ReportesPage() {
   );
   const [error, setError] = useState<string | null>(null);
 
-  // Modal guía
   const [guia, setGuia] = useState<GuiaOperacionRespuesta | null>(null);
   const [guiaAbierta, setGuiaAbierta] = useState(false);
   const [cerrandoGuia, setCerrandoGuia] = useState(false);

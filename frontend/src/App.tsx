@@ -41,7 +41,7 @@ export function App() {
         <div className="app-main">
           {!conectado && (
             <div className="status-banner">
-              No se detecta conexión con http://localhost:3001/api. Inicia el
+              No se detecta conexión con http:
               backend para guardar datos.
             </div>
           )}

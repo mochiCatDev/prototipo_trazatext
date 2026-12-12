@@ -8,8 +8,8 @@ router.get("/", async (req, res) => {
     if (q) {
       const filtro = `%${q}%`;
       const clientes = await all(
-        `SELECT * FROM clientes 
-         WHERE nombre_cliente LIKE ? OR telefono LIKE ? 
+        `SELECT * FROM clientes
+         WHERE nombre_cliente LIKE ? OR telefono LIKE ?
          ORDER BY nombre_cliente ASC`,
         [filtro, filtro],
       );
@@ -93,8 +93,8 @@ router.put("/:id", async (req, res) => {
       activo !== undefined ? (activo ? 1 : 0) : existente.activo;
 
     await run(
-      `UPDATE clientes 
-       SET nombre_cliente = ?, telefono = ?, direccion = ?, activo = ? 
+      `UPDATE clientes
+       SET nombre_cliente = ?, telefono = ?, direccion = ?, activo = ?
        WHERE id_cliente = ?`,
       [
         nombre_cliente.trim(),

@@ -38,7 +38,6 @@ body {
   line-height: 1.5;
 }
 
-/* App layout with left sidebar */
 .app-shell {
   min-height: 100vh;
   display: flex;
@@ -603,7 +602,6 @@ tr:last-child td {
   justify-content: flex-end;
 }
 
-/* Modal */
 .modal-overlay {
   position: fixed;
   inset: 0;
@@ -723,7 +721,6 @@ tr:last-child td {
   }
 }
 
-
 .empty-box {
   text-align: center;
   padding: 36px 20px;
@@ -785,7 +782,6 @@ tr:last-child td {
   white-space: nowrap;
 }
 
-/* Toast notification (historial search) */
 .toast-viewport {
   position: fixed;
   top: 10px;

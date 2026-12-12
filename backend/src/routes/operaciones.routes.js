@@ -90,7 +90,6 @@ router.post("/previsualizar", upload.single("archivo"), async (req, res) => {
       if (!prenda) {
         codigos_no_registrados.push(lectura.codigo_rfid);
       } else if (Number(prenda.activa) !== 1) {
-        // Prendas desactivadas se ignoran en la importación (se pueden reactivar luego).
         prendas_inactivas.push({
           codigo_rfid: prenda.codigo_rfid,
           tipo_prenda: prenda.tipo_prenda,
@@ -236,7 +235,7 @@ router.get("/:id_operacion/guia", async (req, res) => {
     const { id_operacion } = req.params;
 
     const operacion = await get(
-      `SELECT 
+      `SELECT
          o.id_operacion,
          o.etapa,
          o.fecha_hora,
@@ -258,7 +257,7 @@ router.get("/:id_operacion/guia", async (req, res) => {
     }
 
     const prendas = await all(
-      `SELECT 
+      `SELECT
          p.id_prenda,
          p.codigo_rfid,
          p.tipo_prenda,
