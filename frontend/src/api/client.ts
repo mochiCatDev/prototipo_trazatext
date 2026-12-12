@@ -171,3 +171,26 @@ export function eliminarPrenda(id: number): Promise<{ mensaje: string }> {
     method: "DELETE",
   });
 }
+
+export function eliminarPrendasDeCliente(
+  idCliente: number,
+): Promise<{ mensaje: string; eliminadas?: number; bloqueadas?: number }> {
+  return request<{ mensaje: string; eliminadas?: number; bloqueadas?: number }>(
+    `/prendas/cliente/${idCliente}`,
+    { method: "DELETE" },
+  );
+}
+
+export function eliminarMovimientoHistorial(
+  idMovimiento: number,
+): Promise<{ mensaje: string }> {
+  return request<{ mensaje: string }>(`/prendas/historial/${idMovimiento}`, {
+    method: "DELETE",
+  });
+}
+
+export function limpiarHistorial(): Promise<{ mensaje: string }> {
+  return request<{ mensaje: string }>(`/prendas/historial`, {
+    method: "DELETE",
+  });
+}

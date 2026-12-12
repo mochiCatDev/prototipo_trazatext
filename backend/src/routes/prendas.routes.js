@@ -2,6 +2,62 @@ const express = require("express");
 const router = express.Router();
 const { all, get, run } = require("../db/database");
 
+router.delete("/historial/:id_movimiento", async (req, res) => {
+  try {
+    const { id_movimiento } = req.params;
+    const mov = await get(
+      "SELECT id_movimiento, id_operacion FROM movimientos WHERE id_movimiento = ?",
+      [id_movimiento],
+    );
+    if (!mov) {
+      return res.status(404).json({ error: "Movimiento no encontrado." });
+    }
+
+    await run("BEGIN TRANSACTION");
+    try {
+      await run("DELETE FROM movimientos WHERE id_movimiento = ?", [id_movimiento]);
+      // Limpia operación vacía para no dejar registros huérfanos.
+      await run(
+        `DELETE FROM operaciones
+         WHERE id_operacion = ?
+           AND NOT EXISTS (SELECT 1 FROM movimientos m WHERE m.id_operacion = operaciones.id_operacion)`,
+        [mov.id_operacion],
+      );
+      await run("COMMIT");
+    } catch (txErr) {
+      await run("ROLLBACK");
+      throw txErr;
+    }
+
+    res.json({ mensaje: "Movimiento eliminado correctamente." });
+  } catch (error) {
+    res.status(500).json({
+      error: "Error al eliminar el movimiento.",
+      detalle: error.message,
+    });
+  }
+});
+
+router.delete("/historial", async (req, res) => {
+  try {
+    await run("BEGIN TRANSACTION");
+    try {
+      await run("DELETE FROM movimientos");
+      await run("DELETE FROM operaciones");
+      await run("COMMIT");
+    } catch (txErr) {
+      await run("ROLLBACK");
+      throw txErr;
+    }
+    res.json({ mensaje: "Historial limpiado correctamente." });
+  } catch (error) {
+    res.status(500).json({
+      error: "Error al limpiar el historial.",
+      detalle: error.message,
+    });
+  }
+});
+
 router.get("/historial", async (req, res) => {
   try {
     const page = Math.max(1, parseInt(req.query.page, 10) || 1);
@@ -284,6 +340,58 @@ router.patch("/:id/estado", async (req, res) => {
         error: "Error al actualizar el estado de la prenda.",
         detalle: error.message,
       });
+  }
+});
+
+router.delete("/cliente/:id_cliente", async (req, res) => {
+  try {
+    const { id_cliente } = req.params;
+    const cliente = await get("SELECT id_cliente FROM clientes WHERE id_cliente = ?", [id_cliente]);
+    if (!cliente) {
+      return res.status(404).json({ error: "Cliente no encontrado." });
+    }
+
+    const contar = await get("SELECT COUNT(*) AS total FROM prendas WHERE id_cliente = ?", [id_cliente]);
+    const total = contar?.total || 0;
+    if (total === 0) {
+      return res.json({ mensaje: "El cliente no tiene prendas para eliminar.", eliminadas: 0 });
+    }
+
+    // Solo elimina prendas sin movimientos (las que tienen historial se conservan).
+    const conMovs = await get(
+      `SELECT COUNT(*) AS total
+       FROM prendas p
+       WHERE p.id_cliente = ?
+         AND EXISTS (SELECT 1 FROM movimientos m WHERE m.id_prenda = p.id_prenda)`,
+      [id_cliente],
+    );
+
+    const resultado = await run(
+      `DELETE FROM prendas
+       WHERE id_cliente = ?
+         AND NOT EXISTS (SELECT 1 FROM movimientos m WHERE m.id_prenda = prendas.id_prenda)`,
+      [id_cliente],
+    );
+
+    const eliminadas = resultado?.changes ?? 0;
+    const bloqueadas = conMovs?.total || 0;
+
+    if (eliminadas === 0 && bloqueadas > 0) {
+      return res.status(409).json({
+        error: "No se pudieron eliminar prendas porque tienen historial. Puedes desactivarlas o limpiar el historial primero.",
+        bloqueadas,
+      });
+    }
+
+    res.json({
+      mensaje: bloqueadas > 0
+        ? `Se eliminaron ${eliminadas} prenda(s). ${bloqueadas} no se eliminaron porque tienen historial.`
+        : `Se eliminaron ${eliminadas} prenda(s) del cliente.`,
+      eliminadas,
+      bloqueadas,
+    });
+  } catch (error) {
+    res.status(500).json({ error: "Error al eliminar prendas del cliente.", detalle: error.message });
   }
 });
 

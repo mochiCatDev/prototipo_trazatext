@@ -4,6 +4,7 @@ import {
   crearCliente,
   crearPrenda,
   eliminarPrenda,
+  eliminarPrendasDeCliente,
   getClientes,
   getPrendas,
 } from "../api/client";
@@ -34,6 +35,13 @@ export function ClientesPrendasPage() {
   const [error, setError] = useState<string | null>(null);
   const [exito, setExito] = useState<string | null>(null);
   const [toast, setToast] = useState<ToastState>(null);
+  const [confirmAction, setConfirmAction] = useState<
+    | { type: "delete-prenda"; id: number; label: string }
+    | { type: "delete-prendas-cliente"; idCliente: number; nombre: string }
+    | null
+  >(null);
+  const [confirmClosing, setConfirmClosing] = useState(false);
+  const [confirmando, setConfirmando] = useState(false);
 
   const closeNewTimer = useRef<number | null>(null);
   const closeDetailTimer = useRef<number | null>(null);
@@ -57,6 +65,16 @@ export function ClientesPrendasPage() {
     } catch (err) {
       setError(err instanceof Error ? err.message : "Error al cargar clientes.");
     }
+  }
+
+  function pedirConfirmacion(action: NonNullable<typeof confirmAction>) {
+    setConfirmAction(action);
+    setConfirmClosing(false);
+  }
+  function cerrarConfirmacion() {
+    if (confirmando) return;
+    setConfirmClosing(true);
+    window.setTimeout(() => { setConfirmAction(null); setConfirmClosing(false); }, 200);
   }
 
   async function cargarPrendasCliente(idCliente: number) {
@@ -128,12 +146,13 @@ export function ClientesPrendasPage() {
   useEffect(() => {
     function onKeyDown(e: KeyboardEvent) {
       if (e.key !== "Escape") return;
+      if (confirmAction) { cerrarConfirmacion(); return; }
       if (mostrarFormCliente) cerrarModalNuevoCliente();
       if (mostrarDetalleCliente) cerrarModalDetalle();
     }
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [mostrarFormCliente, mostrarDetalleCliente, cerrandoFormCliente, cerrandoDetalleCliente]);
+  }, [mostrarFormCliente, mostrarDetalleCliente, cerrandoFormCliente, cerrandoDetalleCliente, confirmAction, confirmando]);
 
   async function handleCrearCliente(e: React.FormEvent) {
     e.preventDefault();
@@ -193,17 +212,41 @@ export function ClientesPrendasPage() {
     }
   }
 
-  async function handleEliminarPrenda(idPrenda: number) {
-    if (!clienteSeleccionado) return;
+  async function ejecutarConfirmacion() {
+    if (!confirmAction || !clienteSeleccionado) return;
+    setConfirmando(true);
     setError(null);
     setExito(null);
     try {
-      await eliminarPrenda(idPrenda);
-      setExito("Prenda eliminada.");
-      await cargarPrendasCliente(clienteSeleccionado.id_cliente);
+      if (confirmAction.type === "delete-prenda") {
+        await eliminarPrenda(confirmAction.id);
+        showToast("Prenda eliminada.");
+        await cargarPrendasCliente(clienteSeleccionado.id_cliente);
+      } else {
+        const res = await eliminarPrendasDeCliente(confirmAction.idCliente);
+        showToast(res.mensaje || "Prendas eliminadas.");
+        await cargarPrendasCliente(clienteSeleccionado.id_cliente);
+      }
+      setConfirmClosing(true);
+      window.setTimeout(() => { setConfirmAction(null); setConfirmClosing(false); }, 200);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "No se pudo eliminar la prenda.");
+      setError(err instanceof Error ? err.message : "No se pudo completar la acción.");
+    } finally {
+      setConfirmando(false);
     }
+  }
+
+  function handleEliminarPrenda(prenda: Prenda) {
+    pedirConfirmacion({ type: "delete-prenda", id: prenda.id_prenda, label: prenda.codigo_rfid });
+  }
+
+  function handleEliminarPrendasCliente() {
+    if (!clienteSeleccionado) return;
+    pedirConfirmacion({
+      type: "delete-prendas-cliente",
+      idCliente: clienteSeleccionado.id_cliente,
+      nombre: clienteSeleccionado.nombre_cliente,
+    });
   }
 
   return (
@@ -335,6 +378,19 @@ export function ClientesPrendasPage() {
               {error && <div className="alert-error">{error}</div>}
               {exito && <div className="alert-success">{exito}</div>}
 
+              <div style={{ display: "flex", justifyContent: "space-between", gap: "10px", alignItems: "center", marginBottom: "12px", flexWrap: "wrap" }}>
+                <p className="page-subtitle" style={{ margin: 0 }}>Gestiona las prendas de este cliente.</p>
+                <button
+                  type="button"
+                  className="btn btn-danger btn-action"
+                  onClick={handleEliminarPrendasCliente}
+                  disabled={prendas.length === 0}
+                  title="Eliminar prendas del cliente (solo las que no tengan historial)"
+                >
+                  Eliminar prendas del cliente
+                </button>
+              </div>
+
               <form onSubmit={handleCrearPrenda} className="form-grid" style={{ marginBottom: "18px" }}>
                 <div className="form-group">
                   <label htmlFor="pr-rfid">Código RFID único</label>
@@ -387,17 +443,21 @@ export function ClientesPrendasPage() {
                             <div className="table-actions">
                               <button
                                 type="button"
-                                className={`btn btn-action ${p.activa === 1 ? "btn-warning" : "btn-success"}`}
+                                className={`btn btn-action btn-icon ${p.activa === 1 ? "btn-warning" : "btn-success"}`}
                                 onClick={() => handleToggleEstado(p)}
+                                title={p.activa === 1 ? "Desactivar prenda" : "Activar prenda"}
+                                aria-label={p.activa === 1 ? "Desactivar prenda" : "Activar prenda"}
                               >
-                                {p.activa === 1 ? "Desactivar" : "Activar"}
+                                <i className={`fa-solid ${p.activa === 1 ? "fa-ban" : "fa-circle-check"}`} aria-hidden="true" />
                               </button>
                               <button
                                 type="button"
-                                className="btn btn-action btn-danger"
-                                onClick={() => handleEliminarPrenda(p.id_prenda)}
+                                className="btn btn-action btn-icon btn-danger"
+                                onClick={() => handleEliminarPrenda(p)}
+                                title="Eliminar prenda"
+                                aria-label="Eliminar prenda"
                               >
-                                Eliminar
+                                <i className="fa-solid fa-trash" aria-hidden="true" />
                               </button>
                             </div>
                           </td>
@@ -409,6 +469,40 @@ export function ClientesPrendasPage() {
               </div>
             </div>
 
+          </div>
+        </div>
+      )}
+
+      {confirmAction && (
+        <div
+          className={`modal-overlay ${confirmClosing ? "is-closing" : "is-open"}`}
+          onMouseDown={(e) => e.target === e.currentTarget && cerrarConfirmacion()}
+        >
+          <div className={`modal-panel ${confirmClosing ? "is-closing" : "is-open"}`} role="dialog" aria-modal="true" aria-label="Confirmar eliminación">
+            <div className="modal-header">
+              <div>
+                <h2 className="modal-title">
+                  {confirmAction.type === "delete-prenda" ? "Eliminar prenda" : "Eliminar prendas del cliente"}
+                </h2>
+                <p className="page-subtitle" style={{ margin: 0 }}>Esta acción no se puede deshacer.</p>
+              </div>
+              <button type="button" className="modal-close" onClick={cerrarConfirmacion} aria-label="Cerrar">
+                <i className="fa-solid fa-xmark" />
+              </button>
+            </div>
+            <div className="modal-body">
+              {confirmAction.type === "delete-prenda" ? (
+                <p>¿Seguro que deseas eliminar la prenda <strong>{confirmAction.label}</strong>? Si tiene historial, no se podrá eliminar (puedes desactivarla).</p>
+              ) : (
+                <p>¿Seguro que deseas eliminar las prendas sin historial de <strong>{confirmAction.nombre}</strong>? Las prendas con historial se conservarán.</p>
+              )}
+            </div>
+            <div className="modal-footer">
+              <button type="button" className="btn btn-secondary" onClick={cerrarConfirmacion} disabled={confirmando}>Cancelar</button>
+              <button type="button" className="btn btn-danger" onClick={() => void ejecutarConfirmacion()} disabled={confirmando}>
+                {confirmando ? "Eliminando..." : "Sí, eliminar"}
+              </button>
+            </div>
           </div>
         </div>
       )}

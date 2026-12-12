@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { getHistorialGeneral, getHistorialPrenda } from "../api/client";
+import { eliminarMovimientoHistorial, getHistorialGeneral, getHistorialPrenda, limpiarHistorial } from "../api/client";
 import type {
   EtapaOperacion,
   HistorialGeneralRespuesta,
@@ -26,7 +26,7 @@ function formatearFecha(valor: string): string {
   });
 }
 
-type ToastState = { id: number; message: string } | null;
+type ToastState = { id: number; message: string; tone: "success" | "error" } | null;
 
 export function HistorialPage() {
   const [codigo, setCodigo] = useState("");
@@ -43,8 +43,17 @@ export function HistorialPage() {
   const [cargandoHistorial, setCargandoHistorial] = useState(false);
   const [errorHistorial, setErrorHistorial] = useState<string | null>(null);
 
-  function showToast(message: string) {
-    setToast({ id: Date.now(), message });
+  // Modal confirmación
+  const [confirmAction, setConfirmAction] = useState<
+    | { type: "delete-one"; id: number; label: string }
+    | { type: "clear-all" }
+    | null
+  >(null);
+  const [confirmClosing, setConfirmClosing] = useState(false);
+  const [confirmando, setConfirmando] = useState(false);
+
+  function showToast(message: string, tone: "success" | "error" = "success") {
+    setToast({ id: Date.now(), message, tone });
   }
 
   useEffect(() => {
@@ -54,6 +63,48 @@ export function HistorialPage() {
     }, 5000);
     return () => window.clearTimeout(timer);
   }, [toast]);
+
+  function pedirConfirmacion(action: NonNullable<typeof confirmAction>) {
+    setConfirmAction(action);
+    setConfirmClosing(false);
+  }
+
+  function cerrarConfirmacion() {
+    if (confirmando) return;
+    setConfirmClosing(true);
+    window.setTimeout(() => {
+      setConfirmAction(null);
+      setConfirmClosing(false);
+    }, 200);
+  }
+
+  async function ejecutarConfirmacion() {
+    if (!confirmAction) return;
+    setConfirmando(true);
+    setErrorHistorial(null);
+    try {
+      if (confirmAction.type === "delete-one") {
+        await eliminarMovimientoHistorial(confirmAction.id);
+        // Si borramos el último de la página, retroceder una página si aplica.
+        const nextPage = movimientos.length === 1 && page > 1 ? page - 1 : page;
+        await cargarHistorial(nextPage);
+        showToast("Movimiento eliminado.");
+      } else {
+        await limpiarHistorial();
+        await cargarHistorial(1);
+        showToast("Historial limpio.");
+      }
+      setConfirmClosing(true);
+      window.setTimeout(() => {
+        setConfirmAction(null);
+        setConfirmClosing(false);
+      }, 200);
+    } catch (err) {
+      setErrorHistorial(err instanceof Error ? err.message : "No se pudo completar la acción.");
+    } finally {
+      setConfirmando(false);
+    }
+  }
 
   async function cargarHistorial(p: number) {
     setCargandoHistorial(true);
@@ -75,6 +126,14 @@ export function HistorialPage() {
     void cargarHistorial(1);
   }, []);
 
+  useEffect(() => {
+    function onKeyDown(e: KeyboardEvent) {
+      if (e.key === "Escape" && confirmAction) cerrarConfirmacion();
+    }
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [confirmAction, confirmando]);
+
   async function handleBuscar(e: React.FormEvent) {
     e.preventDefault();
     const valor = codigo.trim();
@@ -89,7 +148,7 @@ export function HistorialPage() {
       setInputError(false);
     } catch {
       setInputError(true);
-      showToast("No se encontró una prenda con ese código RFID.");
+      showToast("No se encontró una prenda con ese código RFID.", "error");
     } finally {
       setBuscando(false);
     }
@@ -102,12 +161,16 @@ export function HistorialPage() {
     <section>
       {toast && (
         <div className="toast-viewport" aria-live="polite" aria-atomic="true">
-          <div key={toast.id} className="toast-notice" role="status">
+          <div
+            key={toast.id}
+            className={`toast-notice ${toast.tone === "success" ? "toast-notice--success toast-notice--short" : "toast-notice--error"}`}
+            role="status"
+          >
             <div className="toast-notice-icon">
-              <i className="fa-solid fa-circle-exclamation" aria-hidden="true" />
+              <i className={`fa-solid ${toast.tone === "success" ? "fa-circle-check" : "fa-circle-exclamation"}`} aria-hidden="true" />
             </div>
             <div className="toast-notice-body">
-              <p className="toast-notice-title">Código no encontrado</p>
+              <p className="toast-notice-title">{toast.tone === "success" ? "Listo" : "Código no encontrado"}</p>
               <p className="toast-notice-text">{toast.message}</p>
             </div>
           </div>
@@ -125,26 +188,39 @@ export function HistorialPage() {
         </div>
       </div>
 
-      <form
-        onSubmit={handleBuscar}
-        className="historial-search-form"
-      >
-        <input
-          type="text"
-          className={`input ${inputError ? "input-error" : ""}`}
-          placeholder="Ej. RFID-00102 o 102"
-          value={codigo}
-          aria-invalid={inputError}
-          onChange={(e) => {
-            setCodigo(e.target.value);
-            if (inputError) setInputError(false);
-          }}
-        />
-        <button type="submit" className="btn btn-primary" disabled={buscando}>
-          <i className="fa-solid fa-magnifying-glass" />
-          <span>{buscando ? "Buscando..." : "Buscar"}</span>
+      <div className="historial-toolbar">
+        <form
+          onSubmit={handleBuscar}
+          className="historial-search-form"
+        >
+          <input
+            type="text"
+            className={`input ${inputError ? "input-error" : ""}`}
+            placeholder="Ej. RFID-00102 o 102"
+            value={codigo}
+            aria-invalid={inputError}
+            onChange={(e) => {
+              setCodigo(e.target.value);
+              if (inputError) setInputError(false);
+            }}
+          />
+          <button type="submit" className="btn btn-primary" disabled={buscando}>
+            <i className="fa-solid fa-magnifying-glass" />
+            <span>{buscando ? "Buscando..." : "Buscar"}</span>
+          </button>
+        </form>
+
+        <button
+          type="button"
+          className="btn btn-danger btn-action historial-clear-btn"
+          disabled={!pag || pag.total === 0 || cargandoHistorial}
+          onClick={() => pedirConfirmacion({ type: "clear-all" })}
+          title="Eliminar todo el historial"
+        >
+          <i className="fa-solid fa-trash" />
+          <span>Limpiar historial</span>
         </button>
-      </form>
+      </div>
 
       {data && (
         <div className="card" style={{ marginBottom: "20px" }}>
@@ -236,6 +312,7 @@ export function HistorialPage() {
                     <th>Prenda</th>
                     <th>Cliente</th>
                     <th>Operación</th>
+                    <th>Acciones</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -253,6 +330,19 @@ export function HistorialPage() {
                       <td>{m.tipo_prenda}</td>
                       <td>{m.nombre_cliente}</td>
                       <td className="page-subtitle">#{m.id_operacion}</td>
+                      <td>
+                        <div className="table-actions">
+                          <button
+                            type="button"
+                            className="btn btn-danger btn-action btn-icon"
+                            onClick={() => pedirConfirmacion({ type: "delete-one", id: m.id_movimiento, label: m.codigo_rfid })}
+                            title="Eliminar este movimiento"
+                            aria-label="Eliminar movimiento"
+                          >
+                            <i className="fa-solid fa-trash" aria-hidden="true" />
+                          </button>
+                        </div>
+                      </td>
                     </tr>
                   ))}
                 </tbody>
@@ -296,6 +386,42 @@ export function HistorialPage() {
           </>
         )}
       </div>
+
+      {confirmAction && (
+        <div
+          className={`modal-overlay ${confirmClosing ? "is-closing" : "is-open"}`}
+          onMouseDown={(e) => e.target === e.currentTarget && cerrarConfirmacion()}
+        >
+          <div className={`modal-panel ${confirmClosing ? "is-closing" : "is-open"}`} role="dialog" aria-modal="true" aria-label="Confirmar eliminación">
+            <div className="modal-header">
+              <div>
+                <h2 className="modal-title">
+                  {confirmAction.type === "clear-all" ? "Limpiar historial" : "Eliminar movimiento"}
+                </h2>
+                <p className="page-subtitle" style={{ margin: 0 }}>
+                  Esta acción no se puede deshacer.
+                </p>
+              </div>
+              <button type="button" className="modal-close" onClick={cerrarConfirmacion} aria-label="Cerrar">
+                <i className="fa-solid fa-xmark" />
+              </button>
+            </div>
+            <div className="modal-body">
+              {confirmAction.type === "clear-all" ? (
+                <p>¿Seguro que deseas eliminar <strong>todo el historial</strong> (movimientos y operaciones)? Las prendas y clientes no se eliminarán.</p>
+              ) : (
+                <p>¿Seguro que deseas eliminar este movimiento del historial{confirmAction.label ? <> (<strong>{confirmAction.label}</strong>)</> : ""}?</p>
+              )}
+            </div>
+            <div className="modal-footer">
+              <button type="button" className="btn btn-secondary" onClick={cerrarConfirmacion} disabled={confirmando}>Cancelar</button>
+              <button type="button" className="btn btn-danger" onClick={() => void ejecutarConfirmacion()} disabled={confirmando}>
+                {confirmando ? "Eliminando..." : "Sí, eliminar"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </section>
   );
 }
