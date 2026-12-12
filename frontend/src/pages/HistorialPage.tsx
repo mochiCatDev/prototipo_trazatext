@@ -26,11 +26,14 @@ function formatearFecha(valor: string): string {
   });
 }
 
+type ToastState = { id: number; message: string } | null;
+
 export function HistorialPage() {
   const [codigo, setCodigo] = useState("");
   const [data, setData] = useState<HistorialPrendaRespuesta | null>(null);
-  const [error, setError] = useState<string | null>(null);
   const [buscando, setBuscando] = useState(false);
+  const [inputError, setInputError] = useState(false);
+  const [toast, setToast] = useState<ToastState>(null);
 
   // Historial general (paginado)
   const [historial, setHistorial] = useState<HistorialGeneralRespuesta | null>(
@@ -39,6 +42,18 @@ export function HistorialPage() {
   const [page, setPage] = useState(1);
   const [cargandoHistorial, setCargandoHistorial] = useState(false);
   const [errorHistorial, setErrorHistorial] = useState<string | null>(null);
+
+  function showToast(message: string) {
+    setToast({ id: Date.now(), message });
+  }
+
+  useEffect(() => {
+    if (!toast) return;
+    const timer = window.setTimeout(() => {
+      setToast((current) => (current?.id === toast.id ? null : current));
+    }, 5000);
+    return () => window.clearTimeout(timer);
+  }, [toast]);
 
   async function cargarHistorial(p: number) {
     setCargandoHistorial(true);
@@ -62,17 +77,19 @@ export function HistorialPage() {
 
   async function handleBuscar(e: React.FormEvent) {
     e.preventDefault();
-    if (!codigo.trim()) return;
+    const valor = codigo.trim();
+    if (!valor) return;
 
     setBuscando(true);
-    setError(null);
     setData(null);
 
     try {
-      const res = await getHistorialPrenda(codigo);
+      const res = await getHistorialPrenda(valor);
       setData(res);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "No se encontró la prenda.");
+      setInputError(false);
+    } catch {
+      setInputError(true);
+      showToast("No se encontró una prenda con ese código RFID.");
     } finally {
       setBuscando(false);
     }
@@ -83,6 +100,20 @@ export function HistorialPage() {
 
   return (
     <section>
+      {toast && (
+        <div className="toast-viewport" aria-live="polite" aria-atomic="true">
+          <div key={toast.id} className="toast-notice" role="status">
+            <div className="toast-notice-icon">
+              <i className="fa-solid fa-circle-exclamation" aria-hidden="true" />
+            </div>
+            <div className="toast-notice-body">
+              <p className="toast-notice-title">Código no encontrado</p>
+              <p className="toast-notice-text">{toast.message}</p>
+            </div>
+          </div>
+        </div>
+      )}
+
       <div className="page-header">
         <div>
           <h1 className="page-title">Historial de prendas</h1>
@@ -105,19 +136,21 @@ export function HistorialPage() {
       >
         <input
           type="text"
-          className="input"
+          className={`input ${inputError ? "input-error" : ""}`}
           style={{ maxWidth: "420px" }}
           placeholder="Ej. RFID-00102 o 102"
           value={codigo}
-          onChange={(e) => setCodigo(e.target.value)}
+          aria-invalid={inputError}
+          onChange={(e) => {
+            setCodigo(e.target.value);
+            if (inputError) setInputError(false);
+          }}
         />
         <button type="submit" className="btn btn-primary" disabled={buscando}>
           <i className="fa-solid fa-magnifying-glass" />
           <span>{buscando ? "Buscando..." : "Buscar"}</span>
         </button>
       </form>
-
-      {error && <div className="alert-error">{error}</div>}
 
       {data && (
         <div className="card" style={{ marginBottom: "20px" }}>
@@ -179,7 +212,7 @@ export function HistorialPage() {
               Historial general
             </h2>
             <p className="page-subtitle" style={{ margin: 0 }}>
-              Últimos movimientos registrados.
+              Últimos movimientos registrados (10 por página).
             </p>
           </div>
           {pag && (
