@@ -345,21 +345,23 @@ export function ClientesPrendasPage() {
                           {p.activa === 1 ? "Activa" : "Inactiva"}
                         </span>
                       </td>
-                      <td style={{ display: "flex", gap: "8px" }}>
-                        <button
-                          type="button"
-                          className="btn btn-secondary"
-                          onClick={() => handleToggleEstado(p)}
-                        >
-                          {p.activa === 1 ? "Desactivar" : "Activar"}
-                        </button>
-                        <button
-                          type="button"
-                          className="btn btn-secondary"
-                          onClick={() => handleEliminarPrenda(p.id_prenda)}
-                        >
+                      <td>
+                        <div className="table-actions">
+                          <button
+                            type="button"
+                            className="btn btn-secondary"
+                            onClick={() => handleToggleEstado(p)}
+                          >
+                            {p.activa === 1 ? "Desactivar" : "Activar"}
+                          </button>
+                          <button
+                            type="button"
+                            className="btn btn-secondary"
+                            onClick={() => handleEliminarPrenda(p.id_prenda)}
+                          >
                           Eliminar
                         </button>
+                        </div>
                       </td>
                     </tr>
                   ))

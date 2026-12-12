@@ -214,14 +214,12 @@ export function OperacionesPage() {
 
           {preview && (
             <div style={{ marginTop: "22px" }}>
-              <p style={{ fontSize: "0.9rem", marginBottom: "12px" }}>
-                <strong>Lecturas únicas:</strong>{" "}
-                {preview.resumen.total_leidos_unicos} ·{" "}
-                <strong>Válidas:</strong> {preview.resumen.validas} ·{" "}
-                <strong>No registradas:</strong>{" "}
-                {preview.resumen.no_registradas} ·{" "}
-                <strong>Otro cliente:</strong> {preview.resumen.otro_cliente}
-              </p>
+              <div className="summary-chips">
+                <span className="summary-chip"><strong>Lecturas únicas:</strong> {preview.resumen.total_leidos_unicos}</span>
+                <span className="summary-chip"><strong>Válidas:</strong> {preview.resumen.validas}</span>
+                <span className="summary-chip"><strong>No registradas:</strong> {preview.resumen.no_registradas}</span>
+                <span className="summary-chip"><strong>Otro cliente:</strong> {preview.resumen.otro_cliente}</span>
+              </div>
 
               <div className="tabs-row">
                 <button
@@ -342,13 +340,7 @@ export function OperacionesPage() {
                 </div>
               )}
 
-              <div
-                style={{
-                  marginTop: "16px",
-                  display: "flex",
-                  justifyContent: "flex-end",
-                }}
-              >
+              <div className="confirm-actions">
                 <button
                   type="button"
                   className="btn btn-primary"

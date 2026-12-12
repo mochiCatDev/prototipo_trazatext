@@ -10,7 +10,10 @@ import { ReportesPage } from "./pages/ReportesPage";
 
 export function App() {
   const [conectado, setConectado] = useState<boolean>(true);
-  const [sidebarOpen, setSidebarOpen] = useState<boolean>(true);
+  const [sidebarOpen, setSidebarOpen] = useState<boolean>(() => {
+    if (typeof window === "undefined") return true;
+    return window.innerWidth > 800;
+  });
 
   useEffect(() => {
     checkBackendHealth().then(setConectado);
@@ -19,7 +22,21 @@ export function App() {
   return (
     <BrowserRouter>
       <div className={`app-shell ${sidebarOpen ? "sidebar-open" : "sidebar-collapsed"}`}>
-        <Sidebar open={sidebarOpen} onToggle={() => setSidebarOpen((v) => !v)} />
+        <Sidebar
+          open={sidebarOpen}
+          onToggle={() => setSidebarOpen((v) => !v)}
+          onNavigate={() => {
+            if (window.innerWidth <= 800) setSidebarOpen(false);
+          }}
+        />
+        {sidebarOpen && (
+          <button
+            type="button"
+            className="sidebar-backdrop"
+            aria-label="Cerrar menú"
+            onClick={() => setSidebarOpen(false)}
+          />
+        )}
 
         <div className="app-main">
           {!conectado && (

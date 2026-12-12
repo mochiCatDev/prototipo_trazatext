@@ -127,17 +127,11 @@ export function HistorialPage() {
 
       <form
         onSubmit={handleBuscar}
-        style={{
-          display: "flex",
-          gap: "10px",
-          marginBottom: "20px",
-          flexWrap: "wrap",
-        }}
+        className="historial-search-form"
       >
         <input
           type="text"
           className={`input ${inputError ? "input-error" : ""}`}
-          style={{ maxWidth: "420px" }}
           placeholder="Ej. RFID-00102 o 102"
           value={codigo}
           aria-invalid={inputError}
@@ -212,7 +206,7 @@ export function HistorialPage() {
               Historial general
             </h2>
             <p className="page-subtitle" style={{ margin: 0 }}>
-              Últimos movimientos registrados (10 por página).
+              Últimos movimientos registrados.
             </p>
           </div>
           {pag && (

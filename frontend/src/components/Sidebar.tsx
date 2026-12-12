@@ -3,6 +3,7 @@ import { NavLink } from "react-router-dom";
 type SidebarProps = {
   open: boolean;
   onToggle: () => void;
+  onNavigate?: () => void;
 };
 
 const navItems = [
@@ -16,7 +17,7 @@ const navItems = [
   { to: "/reportes", label: "Reportes", icon: "fa-solid fa-chart-column" },
 ];
 
-export function Sidebar({ open, onToggle }: SidebarProps) {
+export function Sidebar({ open, onToggle, onNavigate }: SidebarProps) {
   return (
     <aside className={`sidebar ${open ? "is-open" : "is-collapsed"}`}>
       <div className="sidebar-top">
@@ -45,6 +46,7 @@ export function Sidebar({ open, onToggle }: SidebarProps) {
             key={item.to}
             to={item.to}
             title={item.label}
+            onClick={onNavigate}
             className={({ isActive }) =>
               `sidebar-item ${isActive ? "active" : ""}`
             }
