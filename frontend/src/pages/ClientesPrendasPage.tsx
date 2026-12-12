@@ -9,6 +9,8 @@ import {
 } from "../api/client";
 import type { Cliente, Prenda } from "../types";
 
+type ToastState = { id: number; message: string } | null;
+
 export function ClientesPrendasPage() {
   const [clientes, setClientes] = useState<Cliente[]>([]);
   const [busqueda, setBusqueda] = useState("");
@@ -31,9 +33,22 @@ export function ClientesPrendasPage() {
 
   const [error, setError] = useState<string | null>(null);
   const [exito, setExito] = useState<string | null>(null);
+  const [toast, setToast] = useState<ToastState>(null);
 
   const closeNewTimer = useRef<number | null>(null);
   const closeDetailTimer = useRef<number | null>(null);
+
+  function showToast(message: string) {
+    setToast({ id: Date.now(), message });
+  }
+
+  useEffect(() => {
+    if (!toast) return;
+    const timer = window.setTimeout(() => {
+      setToast((current) => (current?.id === toast.id ? null : current));
+    }, 1500);
+    return () => window.clearTimeout(timer);
+  }, [toast]);
 
   async function cargarClientes(filtro = "") {
     try {
@@ -171,7 +186,7 @@ export function ClientesPrendasPage() {
     setExito(null);
     try {
       await cambiarEstadoPrenda(prenda.id_prenda, prenda.activa !== 1);
-      setExito(`Estado de ${prenda.codigo_rfid} actualizado.`);
+      showToast("Estado actualizado correctamente.");
       await cargarPrendasCliente(clienteSeleccionado.id_cliente);
     } catch (err) {
       setError(err instanceof Error ? err.message : "No se pudo cambiar el estado.");
@@ -193,6 +208,19 @@ export function ClientesPrendasPage() {
 
   return (
     <section>
+      {toast && (
+        <div className="toast-viewport" aria-live="polite" aria-atomic="true">
+          <div key={toast.id} className="toast-notice toast-notice--success toast-notice--short" role="status">
+            <div className="toast-notice-icon">
+              <i className="fa-solid fa-circle-check" aria-hidden="true" />
+            </div>
+            <div className="toast-notice-body">
+              <p className="toast-notice-title">Actualización</p>
+              <p className="toast-notice-text">{toast.message}</p>
+            </div>
+          </div>
+        </div>
+      )}
       <div className="page-header">
         <div>
           <h1 className="page-title">Clientes y prendas</h1>
@@ -357,10 +385,18 @@ export function ClientesPrendasPage() {
                           </td>
                           <td>
                             <div className="table-actions">
-                              <button type="button" className="btn btn-secondary" onClick={() => handleToggleEstado(p)}>
+                              <button
+                                type="button"
+                                className={`btn btn-action ${p.activa === 1 ? "btn-warning" : "btn-success"}`}
+                                onClick={() => handleToggleEstado(p)}
+                              >
                                 {p.activa === 1 ? "Desactivar" : "Activar"}
                               </button>
-                              <button type="button" className="btn btn-secondary" onClick={() => handleEliminarPrenda(p.id_prenda)}>
+                              <button
+                                type="button"
+                                className="btn btn-action btn-danger"
+                                onClick={() => handleEliminarPrenda(p.id_prenda)}
+                              >
                                 Eliminar
                               </button>
                             </div>
