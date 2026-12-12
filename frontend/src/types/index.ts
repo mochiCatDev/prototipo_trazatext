@@ -44,16 +44,24 @@ export interface PrendaOtroClientePreview {
   cliente_actual: string;
 }
 
+export interface PrendaInactivaPreview {
+  codigo_rfid: string;
+  tipo_prenda: string;
+  cliente_actual: string;
+}
+
 export interface PrevisualizacionRespuesta {
   resumen: {
     total_leidos_unicos: number;
     validas: number;
     no_registradas: number;
     otro_cliente: number;
+    inactivas?: number;
   };
   prendas_validas: PrendaValidaPreview[];
   codigos_no_registrados: string[];
   prendas_otro_cliente: PrendaOtroClientePreview[];
+  prendas_inactivas?: PrendaInactivaPreview[];
 }
 
 export interface GuiaOperacionRespuesta {

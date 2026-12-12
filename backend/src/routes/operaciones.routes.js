@@ -69,7 +69,7 @@ router.post("/previsualizar", upload.single("archivo"), async (req, res) => {
     const placeholders = codigos.map(() => "?").join(",");
 
     const prendasEnBD = await all(
-      `SELECT p.id_prenda, p.codigo_rfid, p.tipo_prenda, p.descripcion, p.id_cliente, c.nombre_cliente
+      `SELECT p.id_prenda, p.codigo_rfid, p.tipo_prenda, p.descripcion, p.id_cliente, p.activa, c.nombre_cliente
        FROM prendas p
        INNER JOIN clientes c ON p.id_cliente = c.id_cliente
        WHERE p.codigo_rfid IN (${placeholders})`,
@@ -82,12 +82,20 @@ router.post("/previsualizar", upload.single("archivo"), async (req, res) => {
     const prendas_validas = [];
     const codigos_no_registrados = [];
     const prendas_otro_cliente = [];
+    const prendas_inactivas = [];
 
     for (const lectura of lecturasUnicas) {
       const prenda = mapaPrendas.get(lectura.codigo_rfid);
 
       if (!prenda) {
         codigos_no_registrados.push(lectura.codigo_rfid);
+      } else if (Number(prenda.activa) !== 1) {
+        // Prendas desactivadas se ignoran en la importación (se pueden reactivar luego).
+        prendas_inactivas.push({
+          codigo_rfid: prenda.codigo_rfid,
+          tipo_prenda: prenda.tipo_prenda,
+          cliente_actual: prenda.nombre_cliente,
+        });
       } else if (prenda.id_cliente !== idClienteNum) {
         prendas_otro_cliente.push({
           codigo_rfid: prenda.codigo_rfid,
@@ -111,10 +119,12 @@ router.post("/previsualizar", upload.single("archivo"), async (req, res) => {
         validas: prendas_validas.length,
         no_registradas: codigos_no_registrados.length,
         otro_cliente: prendas_otro_cliente.length,
+        inactivas: prendas_inactivas.length,
       },
       prendas_validas,
       codigos_no_registrados,
       prendas_otro_cliente,
+      prendas_inactivas,
     });
   } catch (error) {
     res
@@ -169,13 +179,19 @@ router.post("/confirmar", async (req, res) => {
         }
 
         const prendaValida = await get(
-          "SELECT id_prenda FROM prendas WHERE id_prenda = ? AND id_cliente = ?",
+          "SELECT id_prenda, activa FROM prendas WHERE id_prenda = ? AND id_cliente = ?",
           [item.id_prenda, id_cliente],
         );
 
         if (!prendaValida) {
           throw new Error(
             `La prenda ID ${item.id_prenda} no pertenece al cliente seleccionado.`,
+          );
+        }
+
+        if (Number(prendaValida.activa) !== 1) {
+          throw new Error(
+            `La prenda ID ${item.id_prenda} está desactivada y no puede incluirse en la operación.`,
           );
         }
 

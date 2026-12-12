@@ -28,7 +28,7 @@ export function OperacionesPage() {
     null,
   );
   const [pestana, setPestana] = useState<
-    "validas" | "no_registradas" | "otro_cliente"
+    "validas" | "no_registradas" | "otro_cliente" | "inactivas"
   >("validas");
   const [cargando, setCargando] = useState(false);
   const [confirmando, setConfirmando] = useState(false);
@@ -219,6 +219,7 @@ export function OperacionesPage() {
                 <span className="summary-chip"><strong>Válidas:</strong> {preview.resumen.validas}</span>
                 <span className="summary-chip"><strong>No registradas:</strong> {preview.resumen.no_registradas}</span>
                 <span className="summary-chip"><strong>Otro cliente:</strong> {preview.resumen.otro_cliente}</span>
+                <span className="summary-chip"><strong>Desactivadas:</strong> {preview.resumen.inactivas ?? 0}</span>
               </div>
 
               <div className="tabs-row">
@@ -242,6 +243,13 @@ export function OperacionesPage() {
                   onClick={() => setPestana("otro_cliente")}
                 >
                   Otro cliente ({preview.prendas_otro_cliente.length})
+                </button>
+                <button
+                  type="button"
+                  className={`tab-btn ${pestana === "inactivas" ? "active" : ""}`}
+                  onClick={() => setPestana("inactivas")}
+                >
+                  Desactivadas ({(preview.prendas_inactivas ?? []).length})
                 </button>
               </div>
 
@@ -332,6 +340,35 @@ export function OperacionesPage() {
                             </td>
                             <td>{item.tipo_prenda}</td>
                             <td>{item.cliente_actual}</td>
+                          </tr>
+                        ))
+                      )}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+
+              {pestana === "inactivas" && (
+                <div className="table-wrapper">
+                  <table>
+                    <thead>
+                      <tr>
+                        <th>Código RFID</th>
+                        <th>Tipo</th>
+                        <th>Estado</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {(preview.prendas_inactivas ?? []).length === 0 ? (
+                        <tr>
+                          <td colSpan={3}>Sin prendas desactivadas en este archivo.</td>
+                        </tr>
+                      ) : (
+                        (preview.prendas_inactivas ?? []).map((item) => (
+                          <tr key={item.codigo_rfid}>
+                            <td><strong>{item.codigo_rfid}</strong></td>
+                            <td>{item.tipo_prenda}</td>
+                            <td>Desactivada (ignorada en la importación)</td>
                           </tr>
                         ))
                       )}
