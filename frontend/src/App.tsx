@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
 import { checkBackendHealth } from "./api/client";
-import { Navbar } from "./components/Navbar";
+import { Sidebar } from "./components/Sidebar";
 import { ClientesPrendasPage } from "./pages/ClientesPrendasPage";
 import { GuiaOperacionPage } from "./pages/GuiaOperacionPage";
 import { HistorialPage } from "./pages/HistorialPage";
@@ -10,6 +10,7 @@ import { ReportesPage } from "./pages/ReportesPage";
 
 export function App() {
   const [conectado, setConectado] = useState<boolean>(true);
+  const [sidebarOpen, setSidebarOpen] = useState<boolean>(true);
 
   useEffect(() => {
     checkBackendHealth().then(setConectado);
@@ -17,23 +18,42 @@ export function App() {
 
   return (
     <BrowserRouter>
-      <Navbar />
-      {!conectado && (
-        <div className="status-banner">
-          No se detecta conexión con http://localhost:3001/api. Inicia el
-          backend para guardar datos.
+      <div className={`app-shell ${sidebarOpen ? "sidebar-open" : "sidebar-collapsed"}`}>
+        <Sidebar open={sidebarOpen} onToggle={() => setSidebarOpen((v) => !v)} />
+
+        <div className="app-main">
+          {!conectado && (
+            <div className="status-banner">
+              No se detecta conexión con http://localhost:3001/api. Inicia el
+              backend para guardar datos.
+            </div>
+          )}
+
+          <div className="mobile-topbar">
+            <button
+              type="button"
+              className="mobile-menu-btn"
+              onClick={() => setSidebarOpen((v) => !v)}
+              aria-label={sidebarOpen ? "Cerrar menú" : "Abrir menú"}
+              aria-expanded={sidebarOpen}
+            >
+              <i className={`fa-solid ${sidebarOpen ? "fa-xmark" : "fa-bars"}`} />
+            </button>
+            <span className="mobile-topbar-title">TrazaTex</span>
+          </div>
+
+          <main className="container">
+            <Routes>
+              <Route path="/" element={<Navigate to="/operaciones" replace />} />
+              <Route path="/operaciones" element={<OperacionesPage />} />
+              <Route path="/operaciones/:id/guia" element={<GuiaOperacionPage />} />
+              <Route path="/historial" element={<HistorialPage />} />
+              <Route path="/clientes-prendas" element={<ClientesPrendasPage />} />
+              <Route path="/reportes" element={<ReportesPage />} />
+            </Routes>
+          </main>
         </div>
-      )}
-      <main className="container">
-        <Routes>
-          <Route path="/" element={<Navigate to="/operaciones" replace />} />
-          <Route path="/operaciones" element={<OperacionesPage />} />
-          <Route path="/operaciones/:id/guia" element={<GuiaOperacionPage />} />
-          <Route path="/historial" element={<HistorialPage />} />
-          <Route path="/clientes-prendas" element={<ClientesPrendasPage />} />
-          <Route path="/reportes" element={<ReportesPage />} />
-        </Routes>
-      </main>
+      </div>
     </BrowserRouter>
   );
 }
