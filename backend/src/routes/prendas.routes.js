@@ -2,12 +2,119 @@ const express = require("express");
 const router = express.Router();
 const { all, get, run } = require("../db/database");
 
+router.delete("/historial/:id_movimiento", async (req, res) => {
+  try {
+    const { id_movimiento } = req.params;
+    const mov = await get(
+      "SELECT id_movimiento, id_operacion FROM movimientos WHERE id_movimiento = ?",
+      [id_movimiento],
+    );
+    if (!mov) {
+      return res.status(404).json({ error: "Movimiento no encontrado." });
+    }
+
+    await run("BEGIN TRANSACTION");
+    try {
+      await run("DELETE FROM movimientos WHERE id_movimiento = ?", [id_movimiento]);
+      await run(
+        `DELETE FROM operaciones
+         WHERE id_operacion = ?
+           AND NOT EXISTS (SELECT 1 FROM movimientos m WHERE m.id_operacion = operaciones.id_operacion)`,
+        [mov.id_operacion],
+      );
+      await run("COMMIT");
+    } catch (txErr) {
+      await run("ROLLBACK");
+      throw txErr;
+    }
+
+    res.json({ mensaje: "Movimiento eliminado correctamente." });
+  } catch (error) {
+    res.status(500).json({
+      error: "Error al eliminar el movimiento.",
+      detalle: error.message,
+    });
+  }
+});
+
+router.delete("/historial", async (req, res) => {
+  try {
+    await run("BEGIN TRANSACTION");
+    try {
+      await run("DELETE FROM movimientos");
+      await run("DELETE FROM operaciones");
+      await run("COMMIT");
+    } catch (txErr) {
+      await run("ROLLBACK");
+      throw txErr;
+    }
+    res.json({ mensaje: "Historial limpiado correctamente." });
+  } catch (error) {
+    res.status(500).json({
+      error: "Error al limpiar el historial.",
+      detalle: error.message,
+    });
+  }
+});
+
+router.get("/historial", async (req, res) => {
+  try {
+    const page = Math.max(1, parseInt(req.query.page, 10) || 1);
+    const limitRaw = parseInt(req.query.limit, 10) || 10;
+    const limit = Math.min(50, Math.max(1, limitRaw));
+    const offset = (page - 1) * limit;
+
+    const totalRow = await get("SELECT COUNT(*) AS total FROM movimientos");
+    const total = totalRow?.total || 0;
+    const totalPages = Math.max(1, Math.ceil(total / limit));
+
+    const movimientos = await all(
+      `SELECT
+         m.id_movimiento,
+         m.fecha_hora_lectura,
+         o.id_operacion,
+         o.etapa,
+         o.fecha_hora AS fecha_operacion,
+         o.observaciones,
+         p.id_prenda,
+         p.codigo_rfid,
+         p.tipo_prenda,
+         c.id_cliente,
+         c.nombre_cliente
+       FROM movimientos m
+       INNER JOIN operaciones o ON m.id_operacion = o.id_operacion
+       INNER JOIN prendas p ON m.id_prenda = p.id_prenda
+       INNER JOIN clientes c ON p.id_cliente = c.id_cliente
+       ORDER BY m.fecha_hora_lectura DESC, m.id_movimiento DESC
+       LIMIT ? OFFSET ?`,
+      [limit, offset],
+    );
+
+    res.json({
+      movimientos,
+      paginacion: {
+        page,
+        limit,
+        total,
+        total_pages: totalPages,
+        has_prev: page > 1,
+        has_next: page < totalPages,
+      },
+    });
+  } catch (error) {
+    res.status(500).json({
+      error: "Error al listar el historial.",
+      detalle: error.message,
+    });
+  }
+});
+
 router.get("/", async (req, res) => {
   try {
     const { id_cliente } = req.query;
     if (id_cliente) {
       const prendas = await all(
-        `SELECT p.*, c.nombre_cliente 
+        `SELECT p.*, c.nombre_cliente
          FROM prendas p
          INNER JOIN clientes c ON p.id_cliente = c.id_cliente
          WHERE p.id_cliente = ?
@@ -18,7 +125,7 @@ router.get("/", async (req, res) => {
     }
 
     const prendas = await all(
-      `SELECT p.*, c.nombre_cliente 
+      `SELECT p.*, c.nombre_cliente
        FROM prendas p
        INNER JOIN clientes c ON p.id_cliente = c.id_cliente
        ORDER BY p.creado_en DESC`,
@@ -62,9 +169,9 @@ router.post("/", async (req, res) => {
     const codigoNormalizado = codigo_rfid.trim().toUpperCase();
 
     const duplicada = await get(
-      `SELECT p.codigo_rfid, c.nombre_cliente 
-       FROM prendas p 
-       INNER JOIN clientes c ON p.id_cliente = c.id_cliente 
+      `SELECT p.codigo_rfid, c.nombre_cliente
+       FROM prendas p
+       INNER JOIN clientes c ON p.id_cliente = c.id_cliente
        WHERE p.codigo_rfid = ?`,
       [codigoNormalizado],
     );
@@ -86,9 +193,9 @@ router.post("/", async (req, res) => {
     );
 
     const nuevaPrenda = await get(
-      `SELECT p.*, c.nombre_cliente 
-       FROM prendas p 
-       INNER JOIN clientes c ON p.id_cliente = c.id_cliente 
+      `SELECT p.*, c.nombre_cliente
+       FROM prendas p
+       INNER JOIN clientes c ON p.id_cliente = c.id_cliente
        WHERE p.id_prenda = ?`,
       [resultado.lastID],
     );
@@ -108,24 +215,68 @@ router.post("/", async (req, res) => {
 
 router.get("/:codigo_rfid/historial", async (req, res) => {
   try {
-    const codigo = req.params.codigo_rfid.trim().toUpperCase();
+    const entrada = req.params.codigo_rfid.trim();
+    const codigo = entrada.toUpperCase();
+    const soloDigitos = entrada.replace(/\D/g, "");
+    const esNumerico = /^\d+$/.test(entrada);
 
-    const prenda = await get(
-      `SELECT p.*, c.nombre_cliente, c.telefono AS telefono_cliente 
+    let prenda = await get(
+      `SELECT p.*, c.nombre_cliente, c.telefono AS telefono_cliente
        FROM prendas p
        INNER JOIN clientes c ON p.id_cliente = c.id_cliente
-       WHERE p.codigo_rfid = ?`,
+       WHERE UPPER(p.codigo_rfid) = ?`,
       [codigo],
     );
 
+    if (!prenda && soloDigitos) {
+      const numero = parseInt(soloDigitos, 10);
+      const candidatos = await all(
+        `SELECT p.*, c.nombre_cliente, c.telefono AS telefono_cliente
+         FROM prendas p
+         INNER JOIN clientes c ON p.id_cliente = c.id_cliente
+         WHERE CAST(REPLACE(REPLACE(UPPER(p.codigo_rfid), 'RFID-', ''), 'RFID', '') AS INTEGER) = ?
+         ORDER BY p.id_prenda DESC`,
+        [numero],
+      );
+
+      if (candidatos.length === 1) {
+        prenda = candidatos[0];
+      } else if (candidatos.length > 1) {
+        prenda =
+          candidatos.find((p) => String(p.codigo_rfid).toUpperCase().endsWith(soloDigitos)) ||
+          candidatos.find((p) => String(p.codigo_rfid).toUpperCase().endsWith(String(numero))) ||
+          candidatos[0];
+      } else if (candidatos.length === 0 && !esNumerico) {
+        prenda = await get(
+          `SELECT p.*, c.nombre_cliente, c.telefono AS telefono_cliente
+           FROM prendas p
+           INNER JOIN clientes c ON p.id_cliente = c.id_cliente
+           WHERE UPPER(p.codigo_rfid) LIKE ?
+           ORDER BY p.id_prenda DESC
+           LIMIT 1`,
+          [`%${codigo}%`],
+        );
+      }
+    } else if (!prenda) {
+      prenda = await get(
+        `SELECT p.*, c.nombre_cliente, c.telefono AS telefono_cliente
+         FROM prendas p
+         INNER JOIN clientes c ON p.id_cliente = c.id_cliente
+         WHERE UPPER(p.codigo_rfid) LIKE ?
+         ORDER BY p.id_prenda DESC
+         LIMIT 1`,
+        [`%${codigo}%`],
+      );
+    }
+
     if (!prenda) {
       return res.status(404).json({
-        error: `No se encontró ninguna prenda con el código RFID "${codigo}".`,
+        error: `No se encontró ninguna prenda con el código "${entrada}". Puedes buscar por el código completo (ej. RFID-00102) o solo por el número (ej. 00102 o 102).`,
       });
     }
 
     const movimientos = await all(
-      `SELECT 
+      `SELECT
          m.id_movimiento,
          m.fecha_hora_lectura,
          o.id_operacion,
@@ -184,6 +335,57 @@ router.patch("/:id/estado", async (req, res) => {
         error: "Error al actualizar el estado de la prenda.",
         detalle: error.message,
       });
+  }
+});
+
+router.delete("/cliente/:id_cliente", async (req, res) => {
+  try {
+    const { id_cliente } = req.params;
+    const cliente = await get("SELECT id_cliente FROM clientes WHERE id_cliente = ?", [id_cliente]);
+    if (!cliente) {
+      return res.status(404).json({ error: "Cliente no encontrado." });
+    }
+
+    const contar = await get("SELECT COUNT(*) AS total FROM prendas WHERE id_cliente = ?", [id_cliente]);
+    const total = contar?.total || 0;
+    if (total === 0) {
+      return res.json({ mensaje: "El cliente no tiene prendas para eliminar.", eliminadas: 0 });
+    }
+
+    const conMovs = await get(
+      `SELECT COUNT(*) AS total
+       FROM prendas p
+       WHERE p.id_cliente = ?
+         AND EXISTS (SELECT 1 FROM movimientos m WHERE m.id_prenda = p.id_prenda)`,
+      [id_cliente],
+    );
+
+    const resultado = await run(
+      `DELETE FROM prendas
+       WHERE id_cliente = ?
+         AND NOT EXISTS (SELECT 1 FROM movimientos m WHERE m.id_prenda = prendas.id_prenda)`,
+      [id_cliente],
+    );
+
+    const eliminadas = resultado?.changes ?? 0;
+    const bloqueadas = conMovs?.total || 0;
+
+    if (eliminadas === 0 && bloqueadas > 0) {
+      return res.status(409).json({
+        error: "No se pudieron eliminar prendas porque tienen historial. Puedes desactivarlas o limpiar el historial primero.",
+        bloqueadas,
+      });
+    }
+
+    res.json({
+      mensaje: bloqueadas > 0
+        ? `Se eliminaron ${eliminadas} prenda(s). ${bloqueadas} no se eliminaron porque tienen historial.`
+        : `Se eliminaron ${eliminadas} prenda(s) del cliente.`,
+      eliminadas,
+      bloqueadas,
+    });
+  } catch (error) {
+    res.status(500).json({ error: "Error al eliminar prendas del cliente.", detalle: error.message });
   }
 });
 

@@ -8,8 +8,8 @@ router.get("/", async (req, res) => {
     if (q) {
       const filtro = `%${q}%`;
       const clientes = await all(
-        `SELECT * FROM clientes 
-         WHERE nombre_cliente LIKE ? OR telefono LIKE ? 
+        `SELECT * FROM clientes
+         WHERE nombre_cliente LIKE ? OR telefono LIKE ?
          ORDER BY nombre_cliente ASC`,
         [filtro, filtro],
       );
@@ -93,8 +93,8 @@ router.put("/:id", async (req, res) => {
       activo !== undefined ? (activo ? 1 : 0) : existente.activo;
 
     await run(
-      `UPDATE clientes 
-       SET nombre_cliente = ?, telefono = ?, direccion = ?, activo = ? 
+      `UPDATE clientes
+       SET nombre_cliente = ?, telefono = ?, direccion = ?, activo = ?
        WHERE id_cliente = ?`,
       [
         nombre_cliente.trim(),
@@ -121,6 +121,35 @@ router.put("/:id", async (req, res) => {
         error: "Error al actualizar el cliente.",
         detalle: error.message,
       });
+  }
+});
+
+router.delete("/:id", async (req, res) => {
+  try {
+    const { id } = req.params;
+    const cliente = await get("SELECT * FROM clientes WHERE id_cliente = ?", [id]);
+    if (!cliente) {
+      return res.status(404).json({ error: "Cliente no encontrado." });
+    }
+
+    const prendas = await get("SELECT COUNT(*) AS total FROM prendas WHERE id_cliente = ?", [id]);
+    if ((prendas?.total || 0) > 0) {
+      return res.status(409).json({
+        error: "No se puede eliminar el cliente porque tiene prendas registradas. Elimina o reasigna sus prendas primero.",
+      });
+    }
+
+    const ops = await get("SELECT COUNT(*) AS total FROM operaciones WHERE id_cliente = ?", [id]);
+    if ((ops?.total || 0) > 0) {
+      return res.status(409).json({
+        error: "No se puede eliminar el cliente porque tiene operaciones registradas.",
+      });
+    }
+
+    await run("DELETE FROM clientes WHERE id_cliente = ?", [id]);
+    res.json({ mensaje: "Cliente eliminado correctamente." });
+  } catch (error) {
+    res.status(500).json({ error: "Error al eliminar el cliente.", detalle: error.message });
   }
 });
 

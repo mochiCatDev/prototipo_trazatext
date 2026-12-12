@@ -43,7 +43,7 @@ export function GuiaOperacionPage() {
             Detalle operativo de la operación confirmada.
           </p>
         </div>
-        <div style={{ display: "flex", gap: "10px" }}>
+        <div className="page-header-actions">
           <Link to="/operaciones" className="btn btn-secondary">
             Volver
           </Link>

@@ -2,6 +2,7 @@ import type {
   Cliente,
   EtapaOperacion,
   GuiaOperacionRespuesta,
+  HistorialGeneralRespuesta,
   HistorialPrendaRespuesta,
   OperacionResumen,
   Prenda,
@@ -89,6 +90,14 @@ export function getHistorialPrenda(
   );
 }
 
+export function getHistorialGeneral(
+  page = 1,
+  limit = 10,
+): Promise<HistorialGeneralRespuesta> {
+  const sp = new URLSearchParams({ page: String(page), limit: String(limit) });
+  return request<HistorialGeneralRespuesta>(`/prendas/historial?${sp.toString()}`);
+}
+
 export function previsualizarOperacion(
   archivo: File,
   idCliente: number,
@@ -159,6 +168,29 @@ export function cambiarEstadoPrenda(
 
 export function eliminarPrenda(id: number): Promise<{ mensaje: string }> {
   return request<{ mensaje: string }>(`/prendas/${id}`, {
+    method: "DELETE",
+  });
+}
+
+export function eliminarPrendasDeCliente(
+  idCliente: number,
+): Promise<{ mensaje: string; eliminadas?: number; bloqueadas?: number }> {
+  return request<{ mensaje: string; eliminadas?: number; bloqueadas?: number }>(
+    `/prendas/cliente/${idCliente}`,
+    { method: "DELETE" },
+  );
+}
+
+export function eliminarMovimientoHistorial(
+  idMovimiento: number,
+): Promise<{ mensaje: string }> {
+  return request<{ mensaje: string }>(`/prendas/historial/${idMovimiento}`, {
+    method: "DELETE",
+  });
+}
+
+export function limpiarHistorial(): Promise<{ mensaje: string }> {
+  return request<{ mensaje: string }>(`/prendas/historial`, {
     method: "DELETE",
   });
 }

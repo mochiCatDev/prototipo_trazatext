@@ -44,16 +44,24 @@ export interface PrendaOtroClientePreview {
   cliente_actual: string;
 }
 
+export interface PrendaInactivaPreview {
+  codigo_rfid: string;
+  tipo_prenda: string;
+  cliente_actual: string;
+}
+
 export interface PrevisualizacionRespuesta {
   resumen: {
     total_leidos_unicos: number;
     validas: number;
     no_registradas: number;
     otro_cliente: number;
+    inactivas?: number;
   };
   prendas_validas: PrendaValidaPreview[];
   codigos_no_registrados: string[];
   prendas_otro_cliente: PrendaOtroClientePreview[];
+  prendas_inactivas?: PrendaInactivaPreview[];
 }
 
 export interface GuiaOperacionRespuesta {
@@ -88,6 +96,32 @@ export interface HistorialPrendaRespuesta {
     fecha_operacion: string;
     observaciones: string | null;
   }[];
+}
+
+export interface MovimientoHistorialGeneral {
+  id_movimiento: number;
+  fecha_hora_lectura: string;
+  id_operacion: number;
+  etapa: EtapaOperacion;
+  fecha_operacion: string;
+  observaciones: string | null;
+  id_prenda: number;
+  codigo_rfid: string;
+  tipo_prenda: string;
+  id_cliente: number;
+  nombre_cliente: string;
+}
+
+export interface HistorialGeneralRespuesta {
+  movimientos: MovimientoHistorialGeneral[];
+  paginacion: {
+    page: number;
+    limit: number;
+    total: number;
+    total_pages: number;
+    has_prev: boolean;
+    has_next: boolean;
+  };
 }
 
 export interface ReporteClienteRespuesta {

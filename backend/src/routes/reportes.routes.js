@@ -30,7 +30,7 @@ router.get("/cliente", async (req, res) => {
     }
 
     const operaciones = await all(
-      `SELECT 
+      `SELECT
          o.id_operacion,
          o.etapa,
          o.fecha_hora,
@@ -92,7 +92,7 @@ router.get("/mensual", async (req, res) => {
     }
 
     const desglosePorTipo = await all(
-      `SELECT 
+      `SELECT
          p.tipo_prenda,
          COUNT(m.id_movimiento) AS cantidad
        FROM movimientos m
@@ -112,7 +112,7 @@ router.get("/mensual", async (req, res) => {
     );
 
     const operacionesRecepcion = await all(
-      `SELECT 
+      `SELECT
          o.id_operacion,
          o.fecha_hora,
          o.observaciones,
