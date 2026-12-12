@@ -727,6 +727,14 @@ tr:last-child td {
   text-decoration: underline;
 }
 
+.link-action-btn {
+  background: transparent;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+  font: inherit;
+}
+
 .historial-search-form {
   display: flex;
   gap: 10px;
@@ -1110,7 +1118,8 @@ tr:last-child td {
   .sidebar,
   .mobile-topbar,
   .status-banner,
-  .no-print {
+  .no-print,
+  .modal-overlay {
     display: none !important;
   }
 

@@ -1,13 +1,14 @@
-import { useEffect, useState } from "react";
-import { Link } from "react-router-dom";
+import { useEffect, useRef, useState } from "react";
 import {
   getClientes,
+  getGuiaOperacion,
   getReporteCliente,
   getReporteMensual,
 } from "../api/client";
 import type {
   Cliente,
   EtapaOperacion,
+  GuiaOperacionRespuesta,
   ReporteClienteRespuesta,
   ReporteMensualRespuesta,
 } from "../types";
@@ -36,6 +37,14 @@ export function ReportesPage() {
   );
   const [error, setError] = useState<string | null>(null);
 
+  // Modal guía
+  const [guia, setGuia] = useState<GuiaOperacionRespuesta | null>(null);
+  const [guiaAbierta, setGuiaAbierta] = useState(false);
+  const [cerrandoGuia, setCerrandoGuia] = useState(false);
+  const [cargandoGuia, setCargandoGuia] = useState(false);
+  const [errorGuia, setErrorGuia] = useState<string | null>(null);
+  const closeGuiaTimer = useRef<number | null>(null);
+
   useEffect(() => {
     getClientes()
       .then((lista) => {
@@ -45,6 +54,12 @@ export function ReportesPage() {
         }
       })
       .catch(() => {});
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (closeGuiaTimer.current) window.clearTimeout(closeGuiaTimer.current);
+    };
   }, []);
 
   async function consultarCliente(e?: React.FormEvent) {
@@ -83,6 +98,42 @@ export function ReportesPage() {
       );
     }
   }
+
+  async function abrirGuia(idOperacion: number) {
+    setGuiaAbierta(true);
+    setCerrandoGuia(false);
+    setCargandoGuia(true);
+    setErrorGuia(null);
+    setGuia(null);
+    try {
+      const data = await getGuiaOperacion(idOperacion);
+      setGuia(data);
+    } catch (err) {
+      setErrorGuia(err instanceof Error ? err.message : "No se pudo cargar la guía.");
+    } finally {
+      setCargandoGuia(false);
+    }
+  }
+
+  function cerrarGuia() {
+    if (!guiaAbierta || cerrandoGuia) return;
+    setCerrandoGuia(true);
+    closeGuiaTimer.current = window.setTimeout(() => {
+      setGuiaAbierta(false);
+      setCerrandoGuia(false);
+      setGuia(null);
+      setErrorGuia(null);
+      setCargandoGuia(false);
+    }, 220);
+  }
+
+  useEffect(() => {
+    function onKeyDown(e: KeyboardEvent) {
+      if (e.key === "Escape" && guiaAbierta) cerrarGuia();
+    }
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [guiaAbierta, cerrandoGuia]);
 
   return (
     <section>
@@ -200,12 +251,13 @@ export function ReportesPage() {
                         </td>
                         <td>{op.total_prendas}</td>
                         <td>
-                          <Link
-                            to={`/operaciones/${op.id_operacion}/guia`}
-                            className="link-action"
+                          <button
+                            type="button"
+                            className="btn btn-secondary btn-action"
+                            onClick={() => void abrirGuia(op.id_operacion)}
                           >
                             Ver guía
-                          </Link>
+                          </button>
                         </td>
                       </tr>
                     ))
@@ -294,6 +346,102 @@ export function ReportesPage() {
             </div>
           )}
         </>
+      )}
+
+      {guiaAbierta && (
+        <div
+          className={`modal-overlay ${cerrandoGuia ? "is-closing" : "is-open"}`}
+          onMouseDown={(e) => e.target === e.currentTarget && cerrarGuia()}
+        >
+          <div
+            className={`modal-panel modal-panel-wide ${cerrandoGuia ? "is-closing" : "is-open"}`}
+            role="dialog"
+            aria-modal="true"
+            aria-label={guia ? `Guía ${guia.numero_guia}` : "Guía de operación"}
+          >
+            <div className="modal-header">
+              <div>
+                <h2 className="modal-title">
+                  {guia ? `Guía ${guia.numero_guia}` : "Guía de operación"}
+                </h2>
+                <p className="page-subtitle" style={{ margin: 0 }}>
+                  Detalle operativo de la operación confirmada.
+                </p>
+              </div>
+              <button type="button" className="modal-close" onClick={cerrarGuia} aria-label="Cerrar">
+                <i className="fa-solid fa-xmark" />
+              </button>
+            </div>
+
+            <div className="modal-body">
+              {cargandoGuia && <div className="empty-box">Cargando guía de operación...</div>}
+              {errorGuia && <div className="alert-error">{errorGuia}</div>}
+
+              {guia && !cargandoGuia && (
+                <>
+                  <div className="card" style={{ marginBottom: "16px" }}>
+                    <div className="form-grid">
+                      <div>
+                        <div className="page-subtitle">Número de guía</div>
+                        <strong>{guia.numero_guia}</strong>
+                      </div>
+                      <div>
+                        <div className="page-subtitle">Cliente</div>
+                        <strong>{guia.operacion.nombre_cliente}</strong>
+                      </div>
+                      <div>
+                        <div className="page-subtitle">Etapa</div>
+                        <span className={`badge badge-${guia.operacion.etapa}`}>
+                          {ETAPA_LABEL[guia.operacion.etapa]}
+                        </span>
+                      </div>
+                      <div>
+                        <div className="page-subtitle">Fecha y hora</div>
+                        <strong>{guia.operacion.fecha_hora}</strong>
+                      </div>
+                      <div>
+                        <div className="page-subtitle">Total de prendas</div>
+                        <strong>{guia.total_prendas}</strong>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="table-wrapper">
+                    <table>
+                      <thead>
+                        <tr>
+                          <th>#</th>
+                          <th>Código RFID</th>
+                          <th>Tipo de prenda</th>
+                          <th>Hora de lectura</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {guia.prendas.map((p, index) => (
+                          <tr key={`${p.id_prenda}-${index}`}>
+                            <td>{index + 1}</td>
+                            <td><strong>{p.codigo_rfid}</strong></td>
+                            <td>{p.tipo_prenda}</td>
+                            <td>{p.fecha_hora_lectura}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </>
+              )}
+            </div>
+
+            {guia && !cargandoGuia && (
+              <div className="modal-footer">
+                <button type="button" className="btn btn-secondary" onClick={() => window.print()}>
+                  <i className="fa-solid fa-print" />
+                  <span>Imprimir / PDF</span>
+                </button>
+              </div>
+            )}
+          </div>
+        </div>
       )}
     </section>
   );
