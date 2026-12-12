@@ -252,10 +252,12 @@ export function ReportesPage() {
                         <td>
                           <button
                             type="button"
-                            className="btn btn-secondary btn-action"
+                            className="btn btn-secondary btn-action btn-icon"
                             onClick={() => void abrirGuia(op.id_operacion)}
+                            title="Ver guía"
+                            aria-label="Ver guía"
                           >
-                            Ver guía
+                            <i className="fa-solid fa-eye" aria-hidden="true" />
                           </button>
                         </td>
                       </tr>
