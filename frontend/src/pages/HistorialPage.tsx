@@ -88,7 +88,8 @@ export function HistorialPage() {
           <h1 className="page-title">Historial de prendas</h1>
           <p className="page-subtitle">
             Escribe o escanea el código RFID para ver a quién pertenece y por
-            dónde ha pasado.
+            dónde ha pasado. Puedes buscar por el código completo o solo por el
+            número.
           </p>
         </div>
       </div>
@@ -106,7 +107,7 @@ export function HistorialPage() {
           type="text"
           className="input"
           style={{ maxWidth: "420px" }}
-          placeholder="Ej. RFID-000145"
+          placeholder="Ej. RFID-00102 o 102"
           value={codigo}
           onChange={(e) => setCodigo(e.target.value)}
         />

@@ -160,19 +160,67 @@ router.post("/", async (req, res) => {
 
 router.get("/:codigo_rfid/historial", async (req, res) => {
   try {
-    const codigo = req.params.codigo_rfid.trim().toUpperCase();
+    const entrada = req.params.codigo_rfid.trim();
+    const codigo = entrada.toUpperCase();
+    const soloDigitos = entrada.replace(/\D/g, "");
+    const esNumerico = /^\d+$/.test(entrada);
 
-    const prenda = await get(
+    let prenda = await get(
       `SELECT p.*, c.nombre_cliente, c.telefono AS telefono_cliente 
        FROM prendas p
        INNER JOIN clientes c ON p.id_cliente = c.id_cliente
-       WHERE p.codigo_rfid = ?`,
+       WHERE UPPER(p.codigo_rfid) = ?`,
       [codigo],
     );
 
+    // Permitir búsqueda solo por número (ej: "00102" o "102") sin prefijo RFID.
+    if (!prenda && soloDigitos) {
+      const numero = parseInt(soloDigitos, 10);
+      const candidatos = await all(
+        `SELECT p.*, c.nombre_cliente, c.telefono AS telefono_cliente 
+         FROM prendas p
+         INNER JOIN clientes c ON p.id_cliente = c.id_cliente
+         WHERE CAST(REPLACE(REPLACE(UPPER(p.codigo_rfid), 'RFID-', ''), 'RFID', '') AS INTEGER) = ?
+         ORDER BY p.id_prenda DESC`,
+        [numero],
+      );
+
+      if (candidatos.length === 1) {
+        prenda = candidatos[0];
+      } else if (candidatos.length > 1) {
+        // Si hay más de una coincidencia numérica, preferir coincidencia exacta de sufijo.
+        prenda =
+          candidatos.find((p) => String(p.codigo_rfid).toUpperCase().endsWith(soloDigitos)) ||
+          candidatos.find((p) => String(p.codigo_rfid).toUpperCase().endsWith(String(numero))) ||
+          candidatos[0];
+      } else if (candidatos.length === 0 && !esNumerico) {
+        // Fallback para entradas mixtas: buscar por coincidencia parcial del texto ingresado.
+        prenda = await get(
+          `SELECT p.*, c.nombre_cliente, c.telefono AS telefono_cliente 
+           FROM prendas p
+           INNER JOIN clientes c ON p.id_cliente = c.id_cliente
+           WHERE UPPER(p.codigo_rfid) LIKE ?
+           ORDER BY p.id_prenda DESC
+           LIMIT 1`,
+          [`%${codigo}%`],
+        );
+      }
+    } else if (!prenda) {
+      // Sin dígitos: intentar coincidencia parcial por texto.
+      prenda = await get(
+        `SELECT p.*, c.nombre_cliente, c.telefono AS telefono_cliente 
+         FROM prendas p
+         INNER JOIN clientes c ON p.id_cliente = c.id_cliente
+         WHERE UPPER(p.codigo_rfid) LIKE ?
+         ORDER BY p.id_prenda DESC
+         LIMIT 1`,
+        [`%${codigo}%`],
+      );
+    }
+
     if (!prenda) {
       return res.status(404).json({
-        error: `No se encontró ninguna prenda con el código RFID "${codigo}".`,
+        error: `No se encontró ninguna prenda con el código "${entrada}". Puedes buscar por el código completo (ej. RFID-00102) o solo por el número (ej. 00102 o 102).`,
       });
     }
 
