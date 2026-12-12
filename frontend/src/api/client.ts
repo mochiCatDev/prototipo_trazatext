@@ -2,6 +2,7 @@ import type {
   Cliente,
   EtapaOperacion,
   GuiaOperacionRespuesta,
+  HistorialGeneralRespuesta,
   HistorialPrendaRespuesta,
   OperacionResumen,
   Prenda,
@@ -87,6 +88,14 @@ export function getHistorialPrenda(
   return request<HistorialPrendaRespuesta>(
     `/prendas/${encodeURIComponent(codigoRfid.trim().toUpperCase())}/historial`,
   );
+}
+
+export function getHistorialGeneral(
+  page = 1,
+  limit = 10,
+): Promise<HistorialGeneralRespuesta> {
+  const sp = new URLSearchParams({ page: String(page), limit: String(limit) });
+  return request<HistorialGeneralRespuesta>(`/prendas/historial?${sp.toString()}`);
 }
 
 export function previsualizarOperacion(

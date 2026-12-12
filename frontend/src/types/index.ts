@@ -90,6 +90,32 @@ export interface HistorialPrendaRespuesta {
   }[];
 }
 
+export interface MovimientoHistorialGeneral {
+  id_movimiento: number;
+  fecha_hora_lectura: string;
+  id_operacion: number;
+  etapa: EtapaOperacion;
+  fecha_operacion: string;
+  observaciones: string | null;
+  id_prenda: number;
+  codigo_rfid: string;
+  tipo_prenda: string;
+  id_cliente: number;
+  nombre_cliente: string;
+}
+
+export interface HistorialGeneralRespuesta {
+  movimientos: MovimientoHistorialGeneral[];
+  paginacion: {
+    page: number;
+    limit: number;
+    total: number;
+    total_pages: number;
+    has_prev: boolean;
+    has_next: boolean;
+  };
+}
+
 export interface ReporteClienteRespuesta {
   cliente: Cliente;
   periodo: { desde: string | null; hasta: string | null };

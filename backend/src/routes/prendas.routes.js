@@ -2,6 +2,58 @@ const express = require("express");
 const router = express.Router();
 const { all, get, run } = require("../db/database");
 
+router.get("/historial", async (req, res) => {
+  try {
+    const page = Math.max(1, parseInt(req.query.page, 10) || 1);
+    const limitRaw = parseInt(req.query.limit, 10) || 10;
+    const limit = Math.min(50, Math.max(1, limitRaw));
+    const offset = (page - 1) * limit;
+
+    const totalRow = await get("SELECT COUNT(*) AS total FROM movimientos");
+    const total = totalRow?.total || 0;
+    const totalPages = Math.max(1, Math.ceil(total / limit));
+
+    const movimientos = await all(
+      `SELECT 
+         m.id_movimiento,
+         m.fecha_hora_lectura,
+         o.id_operacion,
+         o.etapa,
+         o.fecha_hora AS fecha_operacion,
+         o.observaciones,
+         p.id_prenda,
+         p.codigo_rfid,
+         p.tipo_prenda,
+         c.id_cliente,
+         c.nombre_cliente
+       FROM movimientos m
+       INNER JOIN operaciones o ON m.id_operacion = o.id_operacion
+       INNER JOIN prendas p ON m.id_prenda = p.id_prenda
+       INNER JOIN clientes c ON p.id_cliente = c.id_cliente
+       ORDER BY m.fecha_hora_lectura DESC, m.id_movimiento DESC
+       LIMIT ? OFFSET ?`,
+      [limit, offset],
+    );
+
+    res.json({
+      movimientos,
+      paginacion: {
+        page,
+        limit,
+        total,
+        total_pages: totalPages,
+        has_prev: page > 1,
+        has_next: page < totalPages,
+      },
+    });
+  } catch (error) {
+    res.status(500).json({
+      error: "Error al listar el historial.",
+      detalle: error.message,
+    });
+  }
+});
+
 router.get("/", async (req, res) => {
   try {
     const { id_cliente } = req.query;
