@@ -5,6 +5,7 @@ import {
   getReporteCliente,
   getReporteMensual,
 } from "../api/client";
+import { imprimirGuia } from "../utils/printGuia";
 import type {
   Cliente,
   EtapaOperacion,
@@ -43,6 +44,11 @@ export function ReportesPage() {
   const [cargandoGuia, setCargandoGuia] = useState(false);
   const [errorGuia, setErrorGuia] = useState<string | null>(null);
   const closeGuiaTimer = useRef<number | null>(null);
+
+  function imprimirDetalles() {
+    if (!guia) return;
+    imprimirGuia(guia);
+  }
 
   useEffect(() => {
     getClientes()
@@ -374,7 +380,7 @@ export function ReportesPage() {
               </button>
             </div>
 
-            <div className="modal-body">
+            <div className="modal-body print-area">
               {cargandoGuia && <div className="empty-box">Cargando guía de operación...</div>}
               {errorGuia && <div className="alert-error">{errorGuia}</div>}
 
@@ -435,7 +441,7 @@ export function ReportesPage() {
 
             {guia && !cargandoGuia && (
               <div className="modal-footer">
-                <button type="button" className="btn btn-secondary" onClick={() => window.print()}>
+                <button type="button" className="btn btn-secondary" onClick={imprimirDetalles}>
                   <i className="fa-solid fa-print" />
                   <span>Imprimir / PDF</span>
                 </button>
