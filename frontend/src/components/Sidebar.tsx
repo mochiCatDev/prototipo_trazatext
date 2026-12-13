@@ -22,9 +22,7 @@ export function Sidebar({ open, onToggle, onNavigate }: SidebarProps) {
     <aside className={`sidebar ${open ? "is-open" : "is-collapsed"}`}>
       <div className="sidebar-top">
         <NavLink to="/" className="brand-link" title="TrazaTex">
-          <span className="brand-badge">
-            <i className="fa-solid fa-tag" />
-          </span>
+          <img className="brand-logo" src="/trazatex.svg" alt="" aria-hidden="true" />
           {open && <span className="brand-text">TrazaTex</span>}
         </NavLink>
 

@@ -89,16 +89,10 @@ body {
   min-width: 0;
 }
 
-.brand-badge {
+.brand-logo {
   width: 34px;
   height: 34px;
-  border-radius: 9px;
-  background-color: var(--primary);
-  color: #ffffff;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 0.95rem;
+  display: block;
   flex-shrink: 0;
 }
 
@@ -979,6 +973,11 @@ tr:last-child td {
   .mobile-topbar-title {
     font-weight: 700;
     color: var(--text-main);
+  }
+
+  .brand-logo--mobile {
+    width: 30px;
+    height: 30px;
   }
 
   .container {

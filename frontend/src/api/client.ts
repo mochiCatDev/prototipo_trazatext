@@ -64,6 +64,12 @@ export function actualizarCliente(
   });
 }
 
+export function eliminarCliente(id: number): Promise<{ mensaje: string }> {
+  return request<{ mensaje: string }>(`/clientes/${id}`, {
+    method: "DELETE",
+  });
+}
+
 export function getPrendas(idCliente?: number): Promise<Prenda[]> {
   const query = idCliente ? `?id_cliente=${idCliente}` : "";
   return request<Prenda[]>(`/prendas${query}`);

@@ -1,8 +1,9 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   cambiarEstadoPrenda,
   crearCliente,
   crearPrenda,
+  eliminarCliente,
   eliminarPrenda,
   eliminarPrendasDeCliente,
   getClientes,
@@ -38,6 +39,7 @@ export function ClientesPrendasPage() {
   const [confirmAction, setConfirmAction] = useState<
     | { type: "delete-prenda"; id: number; label: string }
     | { type: "delete-prendas-cliente"; idCliente: number; nombre: string }
+    | { type: "delete-cliente"; idCliente: number; nombre: string }
     | null
   >(null);
   const [confirmClosing, setConfirmClosing] = useState(false);
@@ -45,9 +47,11 @@ export function ClientesPrendasPage() {
 
   const closeNewTimer = useRef<number | null>(null);
   const closeDetailTimer = useRef<number | null>(null);
+  const toastIdRef = useRef(0);
 
   function showToast(message: string) {
-    setToast({ id: Date.now(), message });
+    toastIdRef.current += 1;
+    setToast({ id: toastIdRef.current, message });
   }
 
   useEffect(() => {
@@ -71,11 +75,11 @@ export function ClientesPrendasPage() {
     setConfirmAction(action);
     setConfirmClosing(false);
   }
-  function cerrarConfirmacion() {
+  const cerrarConfirmacion = useCallback(() => {
     if (confirmando) return;
     setConfirmClosing(true);
     window.setTimeout(() => { setConfirmAction(null); setConfirmClosing(false); }, 200);
-  }
+  }, [confirmando]);
 
   async function cargarPrendasCliente(idCliente: number) {
     try {
@@ -87,7 +91,19 @@ export function ClientesPrendasPage() {
   }
 
   useEffect(() => {
-    cargarClientes();
+    let activo = true;
+    getClientes()
+      .then((lista) => {
+        if (activo) setClientes(lista);
+      })
+      .catch((err) => {
+        if (activo) {
+          setError(err instanceof Error ? err.message : "Error al cargar clientes.");
+        }
+      });
+    return () => {
+      activo = false;
+    };
   }, []);
 
   useEffect(() => {
@@ -111,14 +127,14 @@ export function ClientesPrendasPage() {
     setMostrarFormCliente(true);
   }
 
-  function cerrarModalNuevoCliente() {
+  const cerrarModalNuevoCliente = useCallback(() => {
     if (!mostrarFormCliente || cerrandoFormCliente) return;
     setCerrandoFormCliente(true);
     closeNewTimer.current = window.setTimeout(() => {
       setMostrarFormCliente(false);
       setCerrandoFormCliente(false);
     }, 220);
-  }
+  }, [mostrarFormCliente, cerrandoFormCliente]);
 
   function abrirModalDetalle(cliente: Cliente) {
     setClienteSeleccionado(cliente);
@@ -129,7 +145,7 @@ export function ClientesPrendasPage() {
     void cargarPrendasCliente(cliente.id_cliente);
   }
 
-  function cerrarModalDetalle() {
+  const cerrarModalDetalle = useCallback(() => {
     if (!mostrarDetalleCliente || cerrandoDetalleCliente) return;
     setCerrandoDetalleCliente(true);
     closeDetailTimer.current = window.setTimeout(() => {
@@ -141,7 +157,7 @@ export function ClientesPrendasPage() {
       setTipoPrenda("");
       setDescripcion("");
     }, 220);
-  }
+  }, [mostrarDetalleCliente, cerrandoDetalleCliente]);
 
   useEffect(() => {
     function onKeyDown(e: KeyboardEvent) {
@@ -152,7 +168,7 @@ export function ClientesPrendasPage() {
     }
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [mostrarFormCliente, mostrarDetalleCliente, cerrandoFormCliente, cerrandoDetalleCliente, confirmAction, confirmando]);
+  }, [mostrarFormCliente, mostrarDetalleCliente, cerrandoFormCliente, cerrandoDetalleCliente, confirmAction, confirmando, cerrarConfirmacion, cerrarModalDetalle, cerrarModalNuevoCliente]);
 
   async function handleCrearCliente(e: React.FormEvent) {
     e.preventDefault();
@@ -213,19 +229,28 @@ export function ClientesPrendasPage() {
   }
 
   async function ejecutarConfirmacion() {
-    if (!confirmAction || !clienteSeleccionado) return;
+    if (!confirmAction) return;
     setConfirmando(true);
     setError(null);
     setExito(null);
     try {
       if (confirmAction.type === "delete-prenda") {
+        if (!clienteSeleccionado) return;
         await eliminarPrenda(confirmAction.id);
         showToast("Prenda eliminada.");
         await cargarPrendasCliente(clienteSeleccionado.id_cliente);
-      } else {
+      } else if (confirmAction.type === "delete-prendas-cliente") {
+        if (!clienteSeleccionado) return;
         const res = await eliminarPrendasDeCliente(confirmAction.idCliente);
         showToast(res.mensaje || "Prendas eliminadas.");
         await cargarPrendasCliente(clienteSeleccionado.id_cliente);
+      } else {
+        const res = await eliminarCliente(confirmAction.idCliente);
+        showToast(res.mensaje || "Cliente eliminado.");
+        await cargarClientes(busqueda);
+        if (clienteSeleccionado?.id_cliente === confirmAction.idCliente) {
+          cerrarModalDetalle();
+        }
       }
       setConfirmClosing(true);
       window.setTimeout(() => { setConfirmAction(null); setConfirmClosing(false); }, 200);
@@ -246,6 +271,14 @@ export function ClientesPrendasPage() {
       type: "delete-prendas-cliente",
       idCliente: clienteSeleccionado.id_cliente,
       nombre: clienteSeleccionado.nombre_cliente,
+    });
+  }
+
+  function handleEliminarCliente(cliente: Cliente) {
+    pedirConfirmacion({
+      type: "delete-cliente",
+      idCliente: cliente.id_cliente,
+      nombre: cliente.nombre_cliente,
     });
   }
 
@@ -378,18 +411,7 @@ export function ClientesPrendasPage() {
               {error && <div className="alert-error">{error}</div>}
               {exito && <div className="alert-success">{exito}</div>}
 
-              <div style={{ display: "flex", justifyContent: "space-between", gap: "10px", alignItems: "center", marginBottom: "12px", flexWrap: "wrap" }}>
-                <p className="page-subtitle" style={{ margin: 0 }}>Gestiona las prendas de este cliente.</p>
-                <button
-                  type="button"
-                  className="btn btn-danger btn-action"
-                  onClick={handleEliminarPrendasCliente}
-                  disabled={prendas.length === 0}
-                  title="Eliminar prendas del cliente (solo las que no tengan historial)"
-                >
-                  Eliminar prendas del cliente
-                </button>
-              </div>
+              <p className="page-subtitle" style={{ margin: 0, marginBottom: "12px" }}>Gestiona las prendas de este cliente.</p>
 
               <form onSubmit={handleCrearPrenda} className="form-grid" style={{ marginBottom: "18px" }}>
                 <div className="form-group">
@@ -467,6 +489,26 @@ export function ClientesPrendasPage() {
                   </tbody>
                 </table>
               </div>
+
+              <div style={{ display: "flex", justifyContent: "flex-end", gap: "10px", flexWrap: "wrap", marginTop: "12px" }}>
+                <button
+                  type="button"
+                  className="btn btn-danger btn-action"
+                  onClick={handleEliminarPrendasCliente}
+                  disabled={prendas.length === 0}
+                  title="Eliminar prendas del cliente (solo las que no tengan historial)"
+                >
+                  Eliminar prendas del cliente
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-danger btn-action"
+                  onClick={() => handleEliminarCliente(clienteSeleccionado)}
+                  title="Eliminar cliente (solo si no tiene prendas ni operaciones)"
+                >
+                  Eliminar cliente
+                </button>
+              </div>
             </div>
 
           </div>
@@ -482,7 +524,11 @@ export function ClientesPrendasPage() {
             <div className="modal-header">
               <div>
                 <h2 className="modal-title">
-                  {confirmAction.type === "delete-prenda" ? "Eliminar prenda" : "Eliminar prendas del cliente"}
+                  {confirmAction.type === "delete-prenda"
+                    ? "Eliminar prenda"
+                    : confirmAction.type === "delete-cliente"
+                      ? "Eliminar cliente"
+                      : "Eliminar prendas del cliente"}
                 </h2>
                 <p className="page-subtitle" style={{ margin: 0 }}>Esta acción no se puede deshacer.</p>
               </div>
@@ -491,8 +537,11 @@ export function ClientesPrendasPage() {
               </button>
             </div>
             <div className="modal-body">
+              {error && <div className="alert-error">{error}</div>}
               {confirmAction.type === "delete-prenda" ? (
                 <p>¿Seguro que deseas eliminar la prenda <strong>{confirmAction.label}</strong>? Si tiene historial, no se podrá eliminar (puedes desactivarla).</p>
+              ) : confirmAction.type === "delete-cliente" ? (
+                <p>¿Seguro que deseas eliminar el cliente <strong>{confirmAction.nombre}</strong>? Solo se podrá eliminar si no tiene prendas ni operaciones registradas.</p>
               ) : (
                 <p>¿Seguro que deseas eliminar las prendas sin historial de <strong>{confirmAction.nombre}</strong>? Las prendas con historial se conservarán.</p>
               )}
