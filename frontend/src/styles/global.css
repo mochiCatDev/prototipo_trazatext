@@ -1161,8 +1161,7 @@ tr:last-child td {
   .sidebar,
   .mobile-topbar,
   .status-banner,
-  .no-print,
-  .modal-overlay {
+  .no-print {
     display: none !important;
   }
 
@@ -1177,5 +1176,53 @@ tr:last-child td {
   .table-wrapper {
     border: 1px solid #cbd5e1;
     box-shadow: none;
+  }
+
+  body.printing-details * {
+    visibility: hidden !important;
+  }
+
+  body.printing-details .print-area,
+  body.printing-details .print-area * {
+    visibility: visible !important;
+  }
+
+  body.printing-details .print-area {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 100%;
+    margin: 0;
+    padding: 0;
+    background: #ffffff;
+  }
+
+  body.printing-details .modal-overlay {
+    position: static !important;
+    inset: auto !important;
+    display: block !important;
+    background: transparent !important;
+    padding: 0 !important;
+    overflow: visible !important;
+  }
+
+  body.printing-details .modal-panel {
+    position: static !important;
+    max-height: none !important;
+    width: 100% !important;
+    max-width: none !important;
+    box-shadow: none !important;
+    border: none !important;
+    overflow: visible !important;
+  }
+
+  body.printing-details .modal-header,
+  body.printing-details .modal-footer {
+    display: none !important;
+  }
+
+  body.printing-details .modal-body {
+    overflow: visible !important;
+    padding: 0 !important;
   }
 }

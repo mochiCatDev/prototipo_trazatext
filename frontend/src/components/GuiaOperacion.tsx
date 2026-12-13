@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { getGuiaOperacion } from "../api/client";
 import type { EtapaOperacion, GuiaOperacionRespuesta } from "../types";
+import { imprimirGuia } from "../utils/printGuia";
 
 const ETAPA_LABEL: Record<EtapaOperacion, string> = {
   retiro: "Retiro",
@@ -14,6 +15,11 @@ export function GuiaOperacionPage() {
   const { id } = useParams();
   const [guia, setGuia] = useState<GuiaOperacionRespuesta | null>(null);
   const [error, setError] = useState<string | null>(null);
+
+  function imprimirDetalles() {
+    if (!guia) return;
+    imprimirGuia(guia);
+  }
 
   useEffect(() => {
     if (!id) return;
@@ -50,7 +56,7 @@ export function GuiaOperacionPage() {
           <button
             type="button"
             className="btn btn-primary"
-            onClick={() => window.print()}
+            onClick={imprimirDetalles}
           >
             <i className="fa-solid fa-print" />
             <span>Imprimir / PDF</span>
@@ -58,6 +64,7 @@ export function GuiaOperacionPage() {
         </div>
       </div>
 
+      <div className="print-area">
       <div className="card">
         <div className="form-grid">
           <div>
@@ -108,6 +115,7 @@ export function GuiaOperacionPage() {
             ))}
           </tbody>
         </table>
+      </div>
       </div>
     </section>
   );
