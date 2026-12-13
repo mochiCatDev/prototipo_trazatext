@@ -56,6 +56,7 @@ export function App() {
             >
               <i className={`fa-solid ${sidebarOpen ? "fa-xmark" : "fa-bars"}`} />
             </button>
+            <img className="brand-logo brand-logo--mobile" src="/trazatex.svg" alt="" aria-hidden="true" />
             <span className="mobile-topbar-title">TrazaTex</span>
           </div>
 

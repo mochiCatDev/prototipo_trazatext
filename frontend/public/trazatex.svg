@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-labelledby="title">
+  <title id="title">TrazaTex</title>
+  <rect x="3" y="3" width="58" height="58" rx="14" fill="#0f766e"/>
+  <path d="M23 15 13 20 9 30 18 33 18 49 46 49 46 33 55 30 51 20 41 15C41 20 37 23 32 23 27 23 23 20 23 15Z" fill="#ffffff"/>
+  <path d="M25.9 33.9a8.6 8.6 0 0 1 12.2 0" fill="none" stroke="#0f766e" stroke-width="2.6" stroke-linecap="round"/>
+  <path d="M28.8 36.8a4.6 4.6 0 0 1 6.4 0" fill="none" stroke="#0f766e" stroke-width="2.6" stroke-linecap="round"/>
+  <circle cx="32" cy="40" r="3" fill="#0f766e"/>
+</svg>
